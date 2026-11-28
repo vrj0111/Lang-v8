@@ -70,10 +70,15 @@
       transition: transform 0.11s ease-out, opacity 0.11s ease-out;
       transform: translateZ(0) scale(1);
     }
-    .card-stage.flip-fold {
-      transform: translateZ(0) scale(0.97);
-      opacity: 0.25;
-    }
+    .card-stage.flip-fold { transform: perspective(1000px) rotateY(80deg) scale(.98); opacity:.5; }
+    #flashcardTouchArea {touch-action:pan-y;height:clamp(28rem,65vh,50rem)}
+    #cardBackFace .card-content-layer {gap:12px}
+    #richScroll {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 3px 12px;touch-action:pan-y}
+    #richScroll .glass-capsule {margin:0 auto}
+    .rich-image {display:block;max-height:240px;width:100%;object-fit:contain;border-radius:16px;cursor:zoom-in;background:rgba(100,116,139,.12)}
+    .rich-detail {white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--border-col);border-radius:14px;padding:12px;font-size:14px;line-height:1.55;background:var(--bg-sub);color:var(--text-main)}
+    .rich-detail strong {display:block;font-size:12px;margin-bottom:5px;color:#818cf8}
+    @media(prefers-reduced-motion:reduce){.card-stage{transition:none!important}}
     .card-face-box {
       position: relative; width: 100%; height: 100%;
       border-radius: 1.5rem; border: 1.5px solid var(--border-col);
@@ -163,7 +168,7 @@
       <div class="w-9 h-9 rounded-2xl btn-accent flex items-center justify-center font-extrabold text-sm shadow">L</div>
       <div class="hidden sm:block">
         <span class="font-extrabold text-base tracking-tight text-main">RecallPro</span>
-        <span class="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">⚡ v9 TEST PREVIEW</span>
+        <span class="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">⚡ v9.1 TEST PREVIEW</span>
       </div>
     </div>
 
@@ -419,11 +424,11 @@
                     </div>
                   </div>
 
-                  <div class="my-auto px-1 flex flex-col items-center justify-center overflow-y-auto max-h-[18rem]">
+                  <div id="richScroll" class="px-1">
                     <div class="glass-capsule max-w-2xl w-full space-y-2.5 text-left">
-                      <p id="cardBackText" class="text-base sm:text-xl font-extrabold text-main leading-snug break-words text-center"></p>
+                      <p id="richWord" class="text-xl sm:text-2xl font-extrabold text-center text-main"></p><div id="richMainImage"></div><p id="cardBackText" class="text-base sm:text-xl font-extrabold text-main leading-snug break-words text-center"></p>
                       <div id="cardCustomFieldsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"></div>
-                      <div id="cardBackTrickPill" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-extrabold text-center"></div>
+                      <div id="richExtras" class="space-y-2"></div><div id="cardBackTrickPill" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-extrabold text-center"></div>
                     </div>
                   </div>
 
@@ -455,17 +460,17 @@
         <div class="panel-glass rounded-3xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow">
           <div class="flex items-center gap-1.5 flex-wrap justify-center">
             <button type="button" onclick="prevCard()" class="px-3 py-2 rounded-xl btn-soft font-extrabold text-xs">←</button>
-            <span id="cardProgressCounter" class="text-xs sm:text-sm font-extrabold text-main min-w-[3.8rem] text-center">1 / 1</span>
-            <button type="button" onclick="nextCard()" class="px-3 py-2 rounded-xl btn-soft font-extrabold text-xs">→</button>
+            <button type="button" id="cardProgressCounter" onclick="jumpCardNumber()" class="text-xs sm:text-sm font-extrabold text-main min-w-[3.8rem] text-center btn-soft rounded-lg px-2 py-2">1 / 1</button>
+            <button type="button" onclick="nextCard()" class="px-3 py-2 rounded-xl btn-soft font-extrabold text-xs">→</button><button type="button" onclick="undoLastRating()" class="px-2 py-2 rounded-xl btn-soft text-xs">Undo rating</button>
             <button type="button" id="btnSpeedCram" onclick="toggleSpeedCram()" class="px-2.5 py-2 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 text-xs font-extrabold">⏱️ 8s Speed</button>
             <button type="button" id="btnAutoPlay" onclick="toggleAutoPlayAudio()" class="px-2.5 py-2 rounded-xl bg-indigo-500/15 text-indigo-400 border border-indigo-500/30 text-xs font-extrabold">🎧 Audio</button>
           </div>
 
           <div class="flex items-center gap-2 w-full sm:w-auto">
             <button type="button" onclick="rateCurrentCard('new')" class="flex-1 sm:flex-initial px-3 py-2 rounded-xl bg-rose-500/15 text-rose-500 border border-rose-500/30 text-xs font-extrabold">
-              🔄 Again <span class="block text-[9px] opacity-75">Box 1 · Today</span>
+              🔄 Again <span class="block text-[9px] opacity-75">10 min</span>
             </button>
-            <button type="button" onclick="rateCurrentCard('learning')" class="flex-1 sm:flex-initial px-3 py-2 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 text-xs font-extrabold">
+            <button type="button" onclick="rateCurrentCard('hard')" class="flex-1 px-3 py-2 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 text-xs font-extrabold">Hard <span class="block text-[9px]">1 day</span></button><button type="button" onclick="rateCurrentCard('learning')" class="flex-1 sm:flex-initial px-3 py-2 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/30 text-xs font-extrabold">
               ⚡ Good <span id="goodNextInterval" class="block text-[9px] opacity-75">+1 Box</span>
             </button>
             <button type="button" onclick="rateCurrentCard('mastered')" class="flex-1 sm:flex-initial px-3 py-2 rounded-xl bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-xs font-extrabold">
@@ -986,6 +991,7 @@
         <span class="text-xs font-bold text-indigo-400 block">Restore Backup File:</span>
         <input type="file" accept=".json" onchange="importBackupJson(event)" class="block w-full text-xs text-sub" />
       </div>
+      <div class="p-3 rounded-2xl sub-glass space-y-2"><p class="text-xs font-bold text-emerald-400">Add / update illustrated vocabulary batch</p><p class="text-xs text-sub">Select a destination folder, then choose a schema 2 JSON file.</p><select id="batchFolder" class="w-full btn-soft rounded-lg p-2 text-xs"></select><input type="file" accept=".json" onchange="importTutorBatch(event)" class="block w-full text-xs"/><button type="button" onclick="downloadTutorSample()" class="btn-soft rounded-lg p-2 text-xs">Download sample JSON</button></div>
       <div class="flex justify-between items-center pt-2">
         <button type="button" onclick="resetToDefaultData()" class="text-xs text-rose-500 font-extrabold">Load Clean 6-Interface Starter Deck</button>
         <button type="button" onclick="closeModal('backupModal')" class="px-4 py-1.5 rounded-xl btn-soft text-xs font-bold">Close</button>
@@ -994,6 +1000,40 @@
   </div>
 
   <script>
+function planReview(card,rating,now){
+ const box=Math.max(1,Math.min(5,Number(card.box)||1));
+ const next=rating==='new'?1:rating==='hard'?Math.max(2,box-1):Math.min(5,box+(rating==='mastered'?2:1));
+ const days=rating==='new'?0:rating==='hard'?1:({1:0,2:1,3:3,4:7,5:14})[next];
+ return {box:next,nextReview:now+(rating==='new'?600000:days*86400000),status:rating==='new'?'new':next>=4&&box>=3?'mastered':'learning',mistakeCount:(card.mistakeCount||0)+(rating==='new'?1:0)};
+}
+function buildBatch(data,batch,target){
+ if(!batch||batch.schema!==2||!Array.isArray(batch.cards)||!batch.cards.length||batch.cards.length>10000)throw Error('Expected schema 2 cards (1–10,000)');
+ const out=JSON.parse(JSON.stringify(data)), byId=new Map(out.cards.map(c=>[c.id,c])), seen=new Set(), words=new Set(), counts={added:0,updated:0,unchanged:0};
+ const key=v=>v.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
+ const string=(x,n=5000)=>{if(typeof x!=='string'||x.length>n)throw Error('Invalid text field');return x.trim()};
+ const image=x=>{if(!x||typeof x.data!=='string'||x.data.length>2800000||!/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(x.data))throw Error('Invalid embedded image');return {data:x.data,alt:string(x.alt||'',500)}};
+ const rel=x=>{if(!Array.isArray(x)||x.length>40)throw Error('Invalid relationship list');return x.map(y=>{const v={word:string(y.word,250),meaning:string(y.meaning)};if(!v.word||!v.meaning)throw Error('Empty relationship');if(y.illustration)v.illustration=image(y.illustration);return v})};
+ const folder=out.folders.find(f=>f.id===target);if(!folder)throw Error('Choose a target folder');
+ const index=new Map(out.cards.filter(c=>c.folderId===target).map(c=>[key(c.front),c]));
+ for(const row of batch.cards){
+  if(!row||typeof row.id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(row.id)||seen.has(row.id))throw Error('Invalid or duplicate ID');
+  seen.add(row.id);const word=string(row.word,250),meaning=string(row.meaning);if(!word||!meaning)throw Error('Word and meaning required');
+  const wk=key(word);if(words.has(wk))throw Error('Duplicate word in batch');words.add(wk);
+  const old=byId.get(row.id)||index.get(wk);
+  if(old&&old.folderId!==target)throw Error('Card ID belongs to a different folder');
+  if(old&&index.has(wk)&&index.get(wk).id!==old.id)throw Error('Word collision');
+  const c=old?{...old}:{id:row.id,folderId:target,subjectType:folder.subjectType||'vocab',box:1,nextReview:0,status:'new',starred:false,mistakeCount:0,tags:[],image:null,imageSide:'back',imgFit:'contain',f1:'',f2:'',f3:'',f4:'',hint:''};
+  c.front=word;c.back=meaning;
+  for(const [from,to] of [['marathi','f1'],['example','f4'],['trick','hint'],['pos','pos'],['source','source'],['pronunciation','pronunciation']])if(Object.prototype.hasOwnProperty.call(row,from))c[to]=string(row[from]);
+  if(row.illustration){const img=image(row.illustration);c.image=img.data;c.imageAlt=img.alt;c.imageSide='back';}
+  for(const field of ['synonyms','antonyms','confusionPairs'])if(Object.prototype.hasOwnProperty.call(row,field)){c[field]=rel(row[field]);if(c.subjectType==='vocab'&&field!=='confusionPairs')c[field==='synonyms'?'f2':'f3']=c[field].map(v=>v.word+' — '+v.meaning).join('\n');}
+  for(const field of ['tags','references','pyq'])if(Object.prototype.hasOwnProperty.call(row,field)){if(!Array.isArray(row[field])||row[field].length>250)throw Error('Invalid '+field);c[field]=[...new Set([...(Array.isArray(c[field])?c[field]:[]),...row[field].map(v=>string(v))])];}
+  if(old){if(JSON.stringify(c)===JSON.stringify(old))counts.unchanged++;else{out.cards[out.cards.indexOf(old)]=c;counts.updated++;}index.delete(key(old.front));}
+  else{out.cards.push(c);counts.added++;}
+  index.set(wk,c);byId.set(c.id,c);
+ }
+ return {out,counts};
+}
     const DAY_MS = 86400000;
     const BOX_DAYS = { 1: 0, 2: 1, 3: 3, 4: 7, 5: 14 };
 
@@ -1734,7 +1774,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
     function explainCurrentCardWithAi() { const c = getFilteredCards(); if (c.length) requestGeminiExplanationById(c[currentCardIndex].id, 'flashcardAiBox'); }
 
     // ==================== COLLAPSIBLE FOLDERS & SPACED REPETITION ====================
-    function isCardDueToday(card) { return (card.nextReview || 0) <= Date.now() || (card.box || 1) === 1; }
+    function isCardDueToday(card) { return (card.nextReview || 0) <= Date.now(); }
     function formatDueStatus(card) {
       if (isCardDueToday(card)) return '📅 Due Today';
       const days = Math.max(1, Math.ceil((card.nextReview - Date.now()) / DAY_MS));
@@ -1962,7 +2002,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       });
 
       const hasFrontImg = Boolean(card.image && (card.imageSide === 'both' || card.imageSide === 'front'));
-      const hasBackImg  = Boolean(card.image && (card.imageSide === 'both' || card.imageSide === 'back'));
+      const hasBackImg = false;
       const fitMode = card.imgFit === 'contain' ? 'contain' : 'cover';
 
       frontFace.classList.toggle('has-bg-image', hasFrontImg);
@@ -2016,6 +2056,19 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
         }
       });
       document.getElementById('cardCustomFieldsGrid').innerHTML = customBoxes.join('');
+      document.getElementById('richWord').textContent=reverseCardDir?'':card.front+[card.pos,card.pronunciation].filter(Boolean).map(x=>' · '+x).join('');
+      const picture=document.getElementById('richMainImage');picture.replaceChildren();
+      if(card.image&&!reverseCardDir){const im=document.createElement('img');im.src=card.image;im.alt=card.imageAlt||card.front;im.className='rich-image';im.onclick=e=>{e.stopPropagation();enlargePicture(im.src,im.alt)};picture.append(im);}
+      const extra=document.getElementById('richExtras');extra.replaceChildren();
+      for(const [field,label] of [['synonyms','Synonyms'],['antonyms','Antonyms'],['confusionPairs',"Don't confuse"]]){
+        if(!Array.isArray(card[field])||!card[field].length)continue;
+        if(sType==='vocab'&&field!=='confusionPairs'&&!card[field].some(v=>v.illustration))continue;
+        const section=document.createElement('div');section.className='rich-detail';const title=document.createElement('strong');title.textContent=label;section.append(title);
+        for(const v of card[field]){const p=document.createElement('p');p.textContent=v.word+' — '+v.meaning;section.append(p);if(v.illustration?.data){const im=document.createElement('img');im.src=v.illustration.data;im.alt=v.illustration.alt||v.word;im.className='rich-image';im.style.maxHeight='140px';im.onclick=e=>{e.stopPropagation();enlargePicture(im.src,im.alt)};section.append(im);}}
+        extra.append(section);
+      }
+      for(const [label,value] of [['Source',card.source],['PYQ references (source-attributed)',Array.isArray(card.references)?card.references.join('\n'):'']])if(value){const div=document.createElement('div');div.className='rich-detail';div.textContent=label+': '+value;extra.append(div);}
+
 
       const backTrickEl = document.getElementById('cardBackTrickPill');
       if (card.hint) {
@@ -2053,17 +2106,16 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       updateSidebarStatsOnly();
     }
 
-    function flipCard() {
-      const stage = document.getElementById('flashcardStage');
-      isPeekActive = false;
-      stage.classList.add('flip-fold');
-      setTimeout(() => {
-        isFlipped = !isFlipped;
-        if (isFlipped) { yptSession.cardsReviewed++; updateYptUI(); }
-        renderActiveFlashcard();
-        stage.classList.remove('flip-fold');
-      }, 105);
+    let flipTimer=null, suppressFlipUntil=0;
+    function cancelFlip(){clearTimeout(flipTimer);flipTimer=null;document.getElementById('flashcardStage').classList.remove('flip-fold');}
+    function flipCard(){
+      if(Date.now()<suppressFlipUntil||flipTimer!==null)return;
+      const stage=document.getElementById('flashcardStage');isPeekActive=false;stage.classList.add('flip-fold');
+      flipTimer=setTimeout(()=>{flipTimer=null;isFlipped=!isFlipped;if(isFlipped){yptSession.cardsReviewed++;updateYptUI();}renderActiveFlashcard();document.getElementById('richScroll').scrollTop=0;stage.classList.remove('flip-fold');},110);
     }
+    function enlargePicture(src,alt){const d=document.createElement('dialog');d.style.cssText='max-width:95vw;max-height:95vh;background:#111827;color:white;padding:12px;border-radius:16px';const img=document.createElement('img');img.src=src;img.alt=alt;img.style.cssText='max-width:90vw;max-height:80vh;object-fit:contain';const b=document.createElement('button');b.textContent='Close image';b.style.padding='12px';b.onclick=()=>d.close();d.append(img,b);d.onclose=()=>d.remove();document.body.append(d);d.showModal();}
+    function jumpCardNumber(){const cards=getFilteredCards();const v=prompt('Go to card 1–'+cards.length,currentCardIndex+1);if(v===null)return;const n=Number(v);if(Number.isInteger(n)&&n>=1&&n<=cards.length){cancelFlip();currentCardIndex=n-1;isFlipped=false;renderActiveFlashcard();}}
+    document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,button,[contenteditable]')||document.querySelector('dialog[open]')||activeMode!=='flashcards'||document.getElementById('storageGate')||Array.from(document.querySelectorAll('[id$="Modal"]')).some(x=>!x.classList.contains('hidden')))return;if([' ','ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();if(e.key===' ')flipCard();else if(e.key==='ArrowRight')nextCard();else prevCard();}});
 
     function togglePeekImage() { isPeekActive = !isPeekActive; renderActiveFlashcard(); }
     function toggleClozeMode() {
@@ -2170,26 +2222,28 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
     function clearAttachedImage() { tempCardImageData = null; document.getElementById('inputCardImageFile').value = ''; document.getElementById('imagePreviewWrapper').classList.add('hidden'); }
 
     // ==================== FAST SPACED REPETITION RATING (NO FULL DOM REBUILD!) ====================
-    function rateCurrentCard(st) {
-      const cards = getFilteredCards(); if (!cards.length) return;
-      const c = cards[currentCardIndex], curBox = c.box || 1;
-      if (st === 'new') { c.box = 1; c.nextReview = Date.now() - 1000; c.status = 'new'; c.mistakeCount = (c.mistakeCount || 0) + 1; }
-      else if (st === 'learning') { c.box = Math.min(5, curBox + 1); c.nextReview = Date.now() + BOX_DAYS[c.box] * DAY_MS; c.status = c.box >= 4 ? 'mastered' : 'learning'; }
-      else if (st === 'mastered') { c.box = Math.min(5, curBox + 2); c.nextReview = Date.now() + BOX_DAYS[c.box] * DAY_MS; c.status = 'mastered'; c.mistakeCount = 0; }
-      saveToStorage();
-      updateSidebarStatsOnly();
-      nextCard();
+    let ratingUndo=null;
+    function rateCurrentCard(st){
+      if(!isFlipped||flipTimer!==null){flipCard();return;}
+      const cards=getFilteredCards();if(!cards.length)return;
+      const c=cards[currentCardIndex], before={box:c.box,nextReview:c.nextReview,status:c.status,mistakeCount:c.mistakeCount};
+      const nextId=cards[(currentCardIndex+1)%cards.length]?.id;
+      ratingUndo={id:c.id,before,historyLength:(c.reviewHistory||[]).length};
+      Object.assign(c,planReview(c,st,Date.now()));
+      (c.reviewHistory||=[]).push({at:Date.now(),rating:st});
+      saveToStorage();updateSidebarStatsOnly();cancelFlip();isFlipped=false;isHintVisible=false;isPeekActive=false;
+      const remaining=getFilteredCards();currentCardIndex=Math.max(0,remaining.findIndex(x=>x.id===nextId));renderActiveFlashcard();
     }
-
+    function undoLastRating(){if(!ratingUndo)return;const c=appData.cards.find(x=>x.id===ratingUndo.id);if(!c)return;Object.assign(c,ratingUndo.before);if(c.reviewHistory)c.reviewHistory.length=ratingUndo.historyLength;ratingUndo=null;saveToStorage();renderAll();}
     function nextCard() {
-      const c = getFilteredCards(); if (!c.length) return;
+      cancelFlip();const c = getFilteredCards(); if (!c.length) return;
       isFlipped = false; isHintVisible = false; isPeekActive = false;
       if (speedCramInterval) resetSpeedCramTick();
       currentCardIndex = (currentCardIndex + 1) % c.length;
       renderActiveFlashcard();
     }
     function prevCard() {
-      const c = getFilteredCards(); if (!c.length) return;
+      cancelFlip();const c = getFilteredCards(); if (!c.length) return;
       isFlipped = false; isHintVisible = false; isPeekActive = false;
       if (speedCramInterval) resetSpeedCramTick();
       currentCardIndex = (currentCardIndex - 1 + c.length) % c.length;
@@ -2963,13 +3017,13 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     }
 
     function selectExamOption(optId) {
-      const q = examQuestions[examCurrentIndex]; q.selectedOptionId = optId;
+      const q = examQuestions[examCurrentIndex]; if(!q||(examConfig.feedbackMode==='instant'&&q.selectedOptionId))return; q.selectedOptionId = optId;
       const card = q.cardId ? appData.cards.find(c => c.id === q.cardId) : null;
       const chosen = q.options.find(o => o.id === optId);
       if (!q.loggedToYpt) { q.loggedToYpt = true; yptSession.mcqsSolved++; if (optId === q.correctOptionId) yptSession.mcqsCorrect++; updateYptUI(); }
       if (examConfig.feedbackMode === 'instant' && card) {
         if (optId !== q.correctOptionId) { card.mistakeCount = (card.mistakeCount || 0) + 1; card.box = 1; card.nextReview = Date.now() - 1000; card.lastWrongText = chosen?.text || null; card.status = 'new'; }
-        else { card.box = Math.min(5, (card.box || 1) + 1); card.nextReview = Date.now() + BOX_DAYS[card.box] * DAY_MS; card.status = 'mastered'; }
+        else { Object.assign(card,planReview(card,'learning',Date.now())); }
         saveToStorage();
       }
       renderExamQuestion();
@@ -2982,8 +3036,8 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       examQuestions.forEach(q => {
         const card = q.cardId ? appData.cards.find(c => c.id === q.cardId) : null;
         if (!q.selectedOptionId) skp++;
-        else if (q.selectedOptionId === q.correctOptionId) { cor++; if (card) { card.box = Math.min(5, (card.box || 1) + 1); card.status = 'mastered'; } }
-        else { wrg++; if (card && examConfig.feedbackMode !== 'instant') { card.mistakeCount = (card.mistakeCount || 0) + 1; card.box = 1; card.status = 'new'; } }
+        else if (q.selectedOptionId === q.correctOptionId) { cor++; if (card && examConfig.feedbackMode !== 'instant') { Object.assign(card,planReview(card,'learning',Date.now())); } }
+        else { wrg++; if (card && examConfig.feedbackMode !== 'instant') { Object.assign(card,planReview(card,'new',Date.now())); card.lastWrongText=q.options.find(o=>o.id===q.selectedOptionId)?.text||null; } }
       });
       document.getElementById('examActivePanel').classList.add('hidden');
       document.getElementById('examResultPanel').classList.remove('hidden');
@@ -3082,7 +3136,19 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       try{const old=await readSnapshot('recovery');if(!old){alert('No recovery snapshot yet.');return;}await replaceLibrarySafely(old.data);}
       catch(err){alert('Recovery failed: '+err.message);}
     }
-    function openModal(id) { if (id === 'aiModal') { document.getElementById('inputGeminiApiKey').value = localStorage.getItem(AI_KEY_STORAGE) || ''; document.getElementById('aiKeyTestStatus').classList.add('hidden'); } document.getElementById(id).classList.remove('hidden'); }
+    async function importTutorBatch(e){
+      const f=e.target.files[0];if(!f)return;
+      try{
+        if(f.size>25*1024*1024)throw Error('Batch exceeds 25 MiB');
+        const target=document.getElementById('batchFolder').value;
+        const {out,counts}=buildBatch(appData,JSON.parse(await f.text()),target);
+        if(!confirm('Add: '+counts.added+' | Update: '+counts.updated+' | Unchanged: '+counts.unchanged+' — Apply batch?'))return;
+        const gate=document.createElement('div');gate.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#111827;color:white;display:grid;place-items:center';gate.textContent='Saving vocabulary batch…';document.body.append(gate);
+        try{await persistLibrary(out,true);appData=out;activeFolderId=target;currentCardIndex=0;isFlipped=false;dirty=false;storageStatus('✓ Saved locally');renderAll();alert('Batch saved successfully');}finally{gate.remove();}
+      }catch(err){alert('Batch rejected: '+err.message);}finally{e.target.value='';}
+    }
+    function downloadTutorSample(){const blob=new Blob([JSON.stringify({schema:2,format:'vocab-master-batch',cards:[{id:'DEMO-IDIOM-001',word:'Bury the hatchet',meaning:'End a quarrel and make peace.',marathi:'भांडण मिटवणे',example:'They buried the hatchet after years of disagreement.',trick:'Imagine burying an axe and shaking hands.',confusionPairs:[]}]},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='RecallPro-Schema2-sample.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
+    function openModal(id) { if(id==='backupModal')populateFolderDropdown('batchFolder',activeFolderId);if (id === 'aiModal') { document.getElementById('inputGeminiApiKey').value = localStorage.getItem(AI_KEY_STORAGE) || ''; document.getElementById('aiKeyTestStatus').classList.add('hidden'); } document.getElementById(id).classList.remove('hidden'); }
     function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
     // Debounced Search Input so typing never lags
@@ -3104,7 +3170,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     touchArea.addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].screenX; touchStartY = e.changedTouches[0].screenY; }, { passive: true });
     touchArea.addEventListener('touchend', e => {
       const diff = e.changedTouches[0].screenX - touchStartX;
-      if (Math.abs(diff) > 65 && Math.abs(diff) > 1.5 * Math.abs(e.changedTouches[0].screenY - touchStartY)) { if (diff < 0) nextCard(); else prevCard(); }
+      if (Math.abs(diff) > 65 && Math.abs(diff) > 1.5 * Math.abs(e.changedTouches[0].screenY - touchStartY)) { suppressFlipUntil=Date.now()+350; if (diff < 0) nextCard(); else prevCard(); }
     }, { passive: true });
 
     (async function bootDurableStorage(){
