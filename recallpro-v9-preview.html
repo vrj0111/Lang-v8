@@ -170,7 +170,7 @@
       <div class="w-9 h-9 rounded-2xl btn-accent flex items-center justify-center font-extrabold text-sm shadow">L</div>
       <div class="hidden sm:block">
         <span class="font-extrabold text-base tracking-tight text-main">RecallPro</span>
-        <span class="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">⚡ v9.2 TEST PREVIEW</span>
+        <span class="ml-1 text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold">⚡ v9.3 TEST PREVIEW</span>
       </div>
     </div>
 
@@ -180,7 +180,7 @@
 
     <!-- DEBOUNCED WORD RADAR SEARCH INPUT -->
     <div class="flex-1 max-w-sm mx-1 relative">
-      <input id="cardSearchInput" type="text" placeholder="📡 Word Radar: Check if word is covered..." class="w-full sub-glass rounded-xl px-3.5 py-2 text-xs sm:text-sm text-main font-semibold outline-none focus:ring-2 focus:ring-indigo-500" />
+      <input id="cardSearchInput" type="text" placeholder="Search words, meanings or notes…" class="w-full sub-glass rounded-xl px-3.5 py-2 text-xs sm:text-sm text-main font-semibold outline-none focus:ring-2 focus:ring-indigo-500" />
       <button type="button" id="clearSearchBtn" onclick="clearWordRadarSearch()" class="hidden absolute right-2.5 top-2 text-xs text-sub font-extrabold">✕</button>
     </div>
 
@@ -199,6 +199,7 @@
   <div id="storageGate" style="position:fixed;inset:0;z-index:2147483647;background:#111827;color:white;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center"><div><p id="storageGateMessage">Opening your vocabulary library…</p><button type="button" onclick="location.reload()" style="padding:12px;border:1px solid white;border-radius:8px">Retry</button></div></div>
   <!-- ==================== LIVE GLOBAL WORD RADAR ALERT BAR ==================== -->
   <div id="globalWordRadarBar" class="hidden max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3">
+    <select id="searchScope" aria-label="Search scope" class="btn-soft rounded-xl px-2 py-1 text-xs" onchange="compareExact=false;renderAll()"><option value="all">All folders</option><option value="folder">Current folder</option></select>
     <div id="globalWordRadarInner" class="p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs shadow"></div>
   </div>
 
@@ -384,7 +385,7 @@
                       </div>
 
                       <div class="flex items-center gap-1" onclick="event.stopPropagation()">
-                        <button type="button" id="btnPeekFront" onclick="togglePeekImage()" class="hidden px-2 py-1 rounded-xl bg-black/50 text-white border border-white/25 text-[11px] font-bold">👁️ Peek</button>
+                        <button type="button" onclick="deleteActiveCard()" aria-label="Delete this card" title="Delete this card" class="btn-soft rounded-xl px-2 py-1">🗑</button><button type="button" id="btnPeekFront" onclick="togglePeekImage()" class="hidden px-2 py-1 rounded-xl bg-black/50 text-white border border-white/25 text-[11px] font-bold">👁️ Peek</button>
                         <button type="button" id="btnToggleHint" onclick="toggleHintVisibility()" class="px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 font-extrabold text-xs">💡 Trick</button>
                         <button type="button" onclick="speakCurrentSide('front')" class="p-1.5 rounded-xl btn-soft">🔊</button>
                         <button type="button" id="starBtnFront" onclick="toggleStarCurrentCard()" class="p-1.5 rounded-xl btn-soft text-base leading-none">☆</button>
@@ -419,7 +420,7 @@
                   <div class="flex items-center justify-between text-xs">
                     <span id="cardBackHeaderLabel" class="uppercase font-extrabold text-emerald-400 tracking-wider">Language Breakdown</span>
                     <div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
-                      <button type="button" id="btnPeekBack" onclick="togglePeekImage()" class="hidden px-2 py-1 rounded-xl bg-black/50 text-white border border-white/25 text-[11px] font-bold">👁️ Peek</button>
+                      <span id="repeatBack"></span><button type="button" onclick="deleteActiveCard()" aria-label="Delete this card" title="Delete this card" class="btn-soft rounded-xl px-2 py-1">🗑</button><button type="button" id="btnPeekBack" onclick="togglePeekImage()" class="hidden px-2 py-1 rounded-xl bg-black/50 text-white border border-white/25 text-[11px] font-bold">👁️ Peek</button>
                       <button type="button" id="starBtnBack" onclick="toggleStarCurrentCard()" class="px-2.5 py-1 rounded-xl btn-soft font-extrabold text-xs">⭐ Star</button>
                       <button type="button" onclick="explainCurrentCardWithAi()" class="px-2.5 py-1 rounded-xl bg-violet-500/20 text-violet-300 border border-violet-500/30 font-extrabold text-xs">✨ AI Explain</button>
                       <button type="button" onclick="speakCurrentSide('back')" class="p-1.5 rounded-xl btn-soft">🔊</button>
@@ -1005,7 +1006,7 @@
         <span class="text-xs font-bold text-indigo-400 block">Restore Backup File:</span>
         <input type="file" accept=".json" onchange="importBackupJson(event)" class="block w-full text-xs text-sub" />
       </div>
-      <div class="p-3 rounded-2xl sub-glass space-y-2"><p class="text-xs font-bold text-emerald-400">Add / update illustrated vocabulary batch</p><p class="text-xs text-sub">Select a destination folder, then choose a schema 2 JSON file.</p><select id="batchFolder" class="w-full btn-soft rounded-lg p-2 text-xs"></select><input type="file" accept=".json" onchange="importTutorBatch(event)" class="block w-full text-xs"/><button type="button" onclick="downloadTutorSample()" class="btn-soft rounded-lg p-2 text-xs">Download sample JSON</button></div>
+      <div class="p-3 rounded-2xl sub-glass space-y-2"><p class="text-xs font-bold text-emerald-400">Add / update illustrated vocabulary batch</p><p class="text-xs text-sub">Select a destination folder, then choose a schema 2 JSON file.</p><select id="batchFolder" class="w-full btn-soft rounded-lg p-2 text-xs"></select><label class="block text-xs"><input type="checkbox" id="batchCopies" checked> Add as separate cards, including exact repeats</label><input type="file" accept=".json" onchange="importTutorBatch(event)" class="block w-full text-xs"/><button type="button" onclick="downloadTutorSample()" class="btn-soft rounded-lg p-2 text-xs">Download sample JSON</button></div>
       <div class="flex justify-between items-center pt-2">
         <button type="button" onclick="resetToDefaultData()" class="text-xs text-rose-500 font-extrabold">Load Clean 6-Interface Starter Deck</button>
         <button type="button" onclick="closeModal('backupModal')" class="px-4 py-1.5 rounded-xl btn-soft text-xs font-bold">Close</button>
@@ -1020,7 +1021,7 @@ function planReview(card,rating,now){
  const days=rating==='new'?0:rating==='hard'?1:({1:0,2:1,3:3,4:7,5:14})[next];
  return {box:next,nextReview:now+(rating==='new'?600000:days*86400000),status:rating==='new'?'new':next>=4&&box>=3?'mastered':'learning',mistakeCount:(card.mistakeCount||0)+(rating==='new'?1:0)};
 }
-function buildBatch(data,batch,target){
+function buildBatch(data,batch,target,keepCopies=false){
  if(!batch||batch.schema!==2||!Array.isArray(batch.cards)||!batch.cards.length||batch.cards.length>10000)throw Error('Expected schema 2 cards (1–10,000)');
  const out=JSON.parse(JSON.stringify(data)), byId=new Map(out.cards.map(c=>[c.id,c])), seen=new Set(), words=new Set(), counts={added:0,updated:0,unchanged:0};
  const key=v=>v.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
@@ -1032,11 +1033,11 @@ function buildBatch(data,batch,target){
  for(const row of batch.cards){
   if(!row||typeof row.id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(row.id)||seen.has(row.id))throw Error('Invalid or duplicate ID');
   seen.add(row.id);const word=string(row.word,250),meaning=string(row.meaning);if(!word||!meaning)throw Error('Word and meaning required');
-  const wk=key(word);if(words.has(wk))throw Error('Duplicate word in batch');words.add(wk);
-  const old=byId.get(row.id)||index.get(wk);
+  const wk=key(word);if(!keepCopies&&words.has(wk))throw Error('Duplicate word in batch');words.add(wk);
+  const old=keepCopies?null:(byId.get(row.id)||index.get(wk));
   if(old&&old.folderId!==target)throw Error('Card ID belongs to a different folder');
   if(old&&index.has(wk)&&index.get(wk).id!==old.id)throw Error('Word collision');
-  const c=old?{...old}:{id:row.id,folderId:target,subjectType:folder.subjectType||'vocab',box:1,nextReview:0,status:'new',starred:false,mistakeCount:0,tags:[],image:null,imageSide:'back',imgFit:'contain',f1:'',f2:'',f3:'',f4:'',hint:''};
+  const c=old?{...old}:{id:byId.has(row.id)?crypto.randomUUID():row.id,folderId:target,subjectType:folder.subjectType||'vocab',box:1,nextReview:0,status:'new',starred:false,mistakeCount:0,tags:[],image:null,imageSide:'back',imgFit:'contain',f1:'',f2:'',f3:'',f4:'',hint:''};
   c.front=word;c.back=meaning;
   for(const [from,to] of [['marathi','f1'],['example','f4'],['trick','hint'],['pos','pos'],['source','source'],['pronunciation','pronunciation'],['revisionNotes','revisionNotes']])if(Object.prototype.hasOwnProperty.call(row,from))c[to]=string(row[from]);
   if(row.illustration){const img=image(row.illustration);c.image=img.data;c.imageAlt=img.alt;c.imageSide='back';}
@@ -1243,6 +1244,8 @@ function buildBatch(data,batch,target){
     let starredOnly = false;
     let dueOnly = false;
     let activeTagFilter = '';
+    let compareExact = false;
+    let repeatCounts = new Map();
     let searchQuery = '';
     let sheetCoverAnswers = true;
     let tableRenderLimit = 40; // Pagination limit for 60FPS performance
@@ -1344,84 +1347,84 @@ function buildBatch(data,batch,target){
     }
 
     // ==================== 📡 FAST WORD COLLISION RADAR ====================
-    function findWordCollisions(rawQuery, excludeCardId = null) {
-      const qNorm = normalizeWordKey(rawQuery);
-      if (!qNorm || qNorm.length < 2) return { exact: null, deep: [] };
-
-      let exact = null;
-      const deep = [];
-
-      for (let i = 0; i < appData.cards.length; i++) {
-        const c = appData.cards[i];
-        if (excludeCardId && c.id === excludeCardId) continue;
-        const cNorm = normalizeWordKey(c.front);
-        if (cNorm === qNorm || cNorm.split(/\s+vs\.?\s+|\s*\/\s*/).includes(qNorm)) {
-          exact = c;
-          break;
-        }
-        if (deep.length < 2) {
-          const bag = `${c.f1 || ''},${c.f2 || ''},${c.f3 || ''}`.toLowerCase();
-          if (bag.includes(qNorm)) {
-            const tokens = bag.split(/[,;|/•\n]+/).map(t => normalizeWordKey(t));
-            if (tokens.includes(qNorm)) deep.push(c);
-          }
-        }
-      }
-      return { exact, deep };
+    function titleKey(value) {
+      return String(value || '').normalize('NFKC').toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
     }
-
-    function updateGlobalWordRadar(queryText) {
+    function findWordCollisions(word, excludeCardId) {
+      const key = titleKey(word);
+      return {exact: key && appData.cards.find(c => c.id !== excludeCardId && titleKey(c.front) === key), deep: []};
+    }
+    function searchCards(query) {
+      const key = titleKey(query);
+      const terms = key.split(' ');
+      const pool = document.getElementById('searchScope').value === 'all' ? appData.cards : getCardsForFolder(activeFolderId, includeSubfolders);
+      const matches = [];
+      for (const c of pool) {
+        const title = titleKey(c.front);
+        let rank;
+        if (title === key) rank = 0;
+        else if (compareExact) continue;
+        else if (title.startsWith(key)) rank = 1;
+        else if (terms.every(t => title.includes(t))) rank = 2;
+        else {
+          const related = ['similarIdioms','confusionPairs','synonyms','antonyms'].flatMap(field =>
+            Array.isArray(c[field]) ? c[field].map(v => typeof v === 'string' ? v : [v?.word,v?.meaning].join(' ')) : []);
+          const body = titleKey([title,c.back,c.f1,c.f2,c.f3,c.f4,c.hint,c.revisionNotes,...related].join(' '));
+          if (!terms.every(t => body.includes(t))) continue;
+          rank = 3;
+        }
+        matches.push({c,rank});
+      }
+      return matches.sort((a,b) => a.rank - b.rank).map(m => m.c);
+    }
+    function compareCopies(button) {
+      const front = button.dataset.word;
+      clearTimeout(searchDebounceTimer);
+      compareExact = true;
+      document.getElementById('searchScope').value = 'all';
+      document.getElementById('cardSearchInput').value = searchQuery = front;
+      currentCardIndex = 0;
+      renderAll();
+      document.getElementById('globalWordRadarBar').scrollIntoView({block:'start'});
+    }
+    function repeatBadge(card) {
+      const n = repeatCounts.get(titleKey(card.front));
+      if (!(n > 1)) return '';
+      return '<button type="button" data-word="' + escapeHtml(card.front) + '" onclick="event.stopPropagation();compareCopies(this)" class="btn-soft rounded-full px-2 py-1 text-xs" title="Compare copies">↻ Exact repeat ×' + n + '</button>';
+    }
+    function updateGlobalWordRadar(query) {
       const bar = document.getElementById('globalWordRadarBar');
       const inner = document.getElementById('globalWordRadarInner');
-      const clearBtn = document.getElementById('clearSearchBtn');
-      const q = String(queryText || '').trim();
-      clearBtn.classList.toggle('hidden', !q);
-
-      if (!q || q.length < 2) {
-        bar.classList.add('hidden');
-        return;
+      const q = query.trim();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !q);
+      bar.classList.toggle('hidden', !q);
+      inner.replaceChildren();
+      if (!q) return;
+      const matches = searchCards(q);
+      inner.className = 'sub-glass p-3 rounded-xl space-y-2 text-xs';
+      const heading = document.createElement('strong');
+      heading.textContent = matches.length + (compareExact ? ' exact copies' : ' search results');
+      inner.append(heading);
+      const list = document.createElement('div');
+      list.style.cssText = 'display:grid;gap:.4rem;max-height:17rem;overflow:auto';
+      for (const c of matches) {
+        const button = document.createElement('button');
+        button.className = 'btn-soft rounded-xl p-2 text-left';
+        const path = getBreadcrumbPath(c.folderId).map(f => f.name).join(' › ');
+        button.textContent = [c.front,path,'Box '+(c.box || 1),c.back,c.revisionNotes].filter(Boolean).join(' · ');
+        button.onclick = () => jumpToCardFromRadar(c.id);
+        list.append(button);
       }
-
-      const { exact, deep } = findWordCollisions(q);
-      bar.classList.remove('hidden');
-
-      if (exact) {
-        const fd = getFolderById(exact.folderId);
-        inner.className = 'p-3.5 rounded-2xl bg-rose-500/20 border border-rose-500/50 flex flex-wrap items-center justify-between gap-2 text-xs shadow';
-        inner.innerHTML = `
-          <div class="space-y-0.5">
-            <span class="font-extrabold text-rose-300">🚨 SAME-TO-SAME WORD ALREADY COVERED: "${escapeHtml(exact.front)}"</span>
-            <div class="text-main font-semibold">Folder: <strong>${fd ? escapeHtml(fd.name) : 'Language'}</strong> · Box ${exact.box || 1} — ${escapeHtml(exact.back)} ${exact.f1 ? `(🇮🇳 ${escapeHtml(exact.f1)})` : ''}</div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="jumpToCardFromRadar('${exact.id}')" class="px-3 py-1.5 rounded-xl bg-white text-slate-950 font-extrabold">👁️ View Card</button>
-            <button type="button" onclick="openCardModal('${exact.id}')" class="px-3 py-1.5 rounded-xl btn-soft font-extrabold">✎ Edit</button>
-          </div>`;
-      } else if (deep.length > 0) {
-        const first = deep[0];
-        const fd = getFolderById(first.folderId);
-        inner.className = 'p-3.5 rounded-2xl bg-amber-500/20 border border-amber-500/50 flex flex-wrap items-center justify-between gap-2 text-xs shadow';
-        inner.innerHTML = `
-          <div class="space-y-0.5">
-            <span class="font-extrabold text-amber-300">🕵️ FOUND INSIDE SYNONYMS / ANTONYMS OF "${escapeHtml(first.front)}"</span>
-            <div class="text-main font-semibold">"${escapeHtml(q)}" is listed on card <strong>${escapeHtml(first.front)}</strong> (${fd ? escapeHtml(fd.name) : ''}), but has no standalone main card yet.</div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="jumpToCardFromRadar('${first.id}')" class="px-2.5 py-1.5 rounded-xl btn-soft font-bold">See "${escapeHtml(first.front)}"</button>
-            <button type="button" onclick="quickCreateFromRadar('${escapeHtml(q)}')" class="px-3 py-1.5 rounded-xl btn-accent font-extrabold">+ Create Main Card</button>
-          </div>`;
-      } else {
-        inner.className = 'p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 text-xs shadow';
-        inner.innerHTML = `
-          <div>
-            <span class="font-extrabold text-emerald-400">🆕 NOT COVERED YET: "${escapeHtml(q)}"</span>
-            <span class="text-sub ml-1">Not in any of your English or Marathi folders yet.</span>
-          </div>
-          <button type="button" onclick="quickCreateFromRadar('${escapeHtml(q)}')" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white font-extrabold shadow">+ Add "${escapeHtml(q)}" Now</button>`;
-      }
+      inner.append(list);
+      const add = document.createElement('button');
+      add.className = 'btn-accent rounded-xl px-3 py-2';
+      add.textContent = '+ Add as new card';
+      add.onclick = () => quickCreateFromRadar(q);
+      inner.append(add);
     }
 
     function clearWordRadarSearch() {
+      compareExact = false;clearTimeout(searchDebounceTimer);
       document.getElementById('cardSearchInput').value = '';
       searchQuery = '';
       updateGlobalWordRadar('');
@@ -1432,6 +1435,7 @@ function buildBatch(data,batch,target){
       const c = appData.cards.find(x => x.id === cardId);
       if (!c) return;
       activeFolderId = c.folderId;
+      clearTimeout(searchDebounceTimer);compareExact = false; dueOnly = false; starredOnly = false; activeTagFilter = null;
       searchQuery = '';
       document.getElementById('cardSearchInput').value = '';
       updateGlobalWordRadar('');
@@ -1465,7 +1469,7 @@ function buildBatch(data,batch,target){
         const fd = getFolderById(exact.folderId);
         banner.className = 'p-3 rounded-2xl bg-rose-500/25 border border-rose-500/60 flex items-center justify-between gap-2 text-xs shadow';
         titleEl.className = 'font-extrabold text-rose-300';
-        titleEl.textContent = `🚨 SAME-TO-SAME WORD ALREADY COVERED!`;
+        titleEl.textContent = editId ? "Another card has this exact title" : "Exact repeat · Save to add a separate card";
         textEl.textContent = `"${exact.front}" is already in "${fd ? fd.name : 'Folder'}" (Box ${exact.box || 1}: ${exact.back}).`;
         document.getElementById('btnLoadDuplicate').onclick = () => openCardModal(exact.id);
         banner.classList.remove('hidden');
@@ -1860,16 +1864,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       if (dueOnly) list = list.filter(c => isCardDueToday(c));
       if (starredOnly) list = list.filter(c => c.starred);
       if (activeTagFilter) list = list.filter(c => Array.isArray(c.tags) && c.tags.includes(activeTagFilter));
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchFn = c =>
-          c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q) ||
-          (c.f1 && c.f1.toLowerCase().includes(q)) || (c.f2 && c.f2.toLowerCase().includes(q)) ||
-          (c.f3 && c.f3.toLowerCase().includes(q)) || (c.f4 && c.f4.toLowerCase().includes(q)) ||
-          (c.hint && c.hint.toLowerCase().includes(q));
-        list = list.filter(matchFn);
-        if (list.length === 0) list = appData.cards.filter(matchFn);
-      }
+      if (searchQuery.trim()) return searchCards(searchQuery);
       return list;
     }
 
@@ -1945,6 +1940,12 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
     }
 
     function renderAll() {
+      repeatCounts = new Map();
+      for (const c of appData.cards) {
+        const key = titleKey(c.front);
+        repeatCounts.set(key, (repeatCounts.get(key) || 0) + 1);
+      }
+      updateGlobalWordRadar(searchQuery);
       if (!getFolderById(activeFolderId) && appData.folders.length) activeFolderId = appData.folders[0].id;
       const th = buildFolderTreeHtml(null, 0);
       document.getElementById('desktopFolderTree').innerHTML = th;
@@ -2014,7 +2015,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
         document.getElementById('backBgImgLayer').classList.add('hidden');
         document.getElementById('cardFrontText').textContent = 'No cards match your active filter.';
         document.getElementById('cardBackText').textContent = 'Clear your filter above or add a new card!';
-        for (const id of ['richWord','richMainImage','richExtras','cardCustomFieldsGrid']) document.getElementById(id).replaceChildren();
+        for (const id of ['richWord','richMainImage','richExtras','cardCustomFieldsGrid','cardTagsFront','repeatBack']) document.getElementById(id).replaceChildren();
         document.getElementById('cardBackTrickPill').classList.add('hidden');
         document.getElementById('cardProgressCounter').textContent = '0 / 0';
         return;
@@ -2044,7 +2045,8 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
         Must:     { label: '🔥 Must',     cls: 'bg-emerald-500/25 text-emerald-300' },
         PYQ:      { label: '🎯 PYQ',      cls: 'bg-indigo-500/25 text-indigo-300' }
       };
-      document.getElementById('cardTagsFront').innerHTML = (card.tags || []).filter(t => tagMeta[t]).map(t => `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${tagMeta[t].cls}">${tagMeta[t].label}</span>`).join('');
+      document.getElementById('repeatBack').innerHTML = repeatBadge(card);
+      document.getElementById('cardTagsFront').innerHTML = repeatBadge(card) + (card.tags || []).filter(t => tagMeta[t]).map(t => `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${tagMeta[t].cls}">${tagMeta[t].label}</span>`).join('');
 
       // Sync the 4 bottom vulnerability tag buttons on the active card
       const cTags = new Set(card.tags || []);
@@ -2465,6 +2467,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
             <div class="truncate">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="font-extrabold text-xs sm:text-sm text-main truncate">${escapeHtml(c.front)}</span>
+                ${repeatBadge(c)}
                 ${memBadges ? `<span class="text-xs">${memBadges}</span>` : ''}
                 <span class="text-[10px] px-2 py-0.2 rounded-full bg-violet-500/20 text-violet-300 font-bold">${schema.name}</span>
                 <span class="text-[10px] px-2 py-0.2 rounded-full bg-indigo-500/20 text-indigo-400 font-extrabold">B${c.box || 1}</span>
@@ -2678,6 +2681,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       const imageSide = document.getElementById('inputCardImageSide').value, editId = document.getElementById('editCardId').value;
       if (!front || !back) { alert('Please fill at least the Word/Front and Meaning/Back!'); return; }
 
+      const savedId = editId || crypto.randomUUID();
       const previous = editId && appData.cards.find(x => x.id === editId);
       const details = {revisionNotes: document.getElementById('revisionNotes').value.trim()};
       if (sType === 'idiom') for (const field of comparisonFields) {
@@ -2687,7 +2691,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
         const c = previous;
         if (c) { Object.assign(c, details); c.front = front; c.back = back; c.f1 = f1; c.f2 = f2; c.f3 = f3; c.f4 = f4; c.hint = hint; c.subjectType = sType; c.tags = Array.from(modalActiveTags); c.folderId = folderId; c.image = tempCardImageData; c.imageSide = imageSide; }
       } else {
-        appData.cards.push({ ...details, id: 'c-' + Date.now(), folderId, subjectType: sType, front, back, f1, f2, f3, f4, hint, tags: Array.from(modalActiveTags), box: 1, nextReview: Date.now() - 1000, status: 'new', starred: false, image: tempCardImageData, imageSide, imgFit: 'cover', mistakeCount: 0 });
+        appData.cards.push({ ...details, id: savedId, folderId, subjectType: sType, front, back, f1, f2, f3, f4, hint, tags: Array.from(modalActiveTags), box: 1, nextReview: Date.now() - 1000, status: 'new', starred: false, image: tempCardImageData, imageSide, imgFit: 'cover', mistakeCount: 0 });
         activeFolderId = folderId;
       }
 
@@ -2702,9 +2706,24 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
         document.getElementById('magicPasteInput').focus();
       } else {
         closeModal('cardModal');
+        jumpToCardFromRadar(savedId);
       }
     }
-    function deleteCard(id) { if (confirm('Delete card?')) { appData.cards = appData.cards.filter(c => c.id !== id); saveToStorage(); renderAll(); } }
+    function deleteActiveCard() {
+      const card = getFilteredCards()[currentCardIndex];
+      if (card) deleteCard(card.id);
+    }
+    async function deleteCard(id) {
+      const card = appData.cards.find(c => c.id === id);
+      if (!card) return;
+      const folder = getBreadcrumbPath(card.folderId).map(f => f.name).join(' › ');
+      if (!confirm('Delete this card?\n' + card.front + '\n' + folder + '\n' + card.back)) return;
+      appData.cards = appData.cards.filter(c => c.id !== id);
+      selectedCardIds.delete(id);
+      isFlipped = false;
+      renderAll();
+      try { await saveToStorage(); } catch(e) { alert('Deletion could not be saved. ' + e.message); }
+    }
 
     function updateBulkFormatHint() {
       const fid = document.getElementById('bulkTargetFolderSelect').value || activeFolderId;
@@ -2737,7 +2756,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       const sType = detectSubjectTypeFromFolder(targetFid);
       if (!raw) return;
 
-      let added = 0, skippedDuplicates = 0;
+      let added = 0;
       const hasLabeledBlocks = /^(word|term|ows|idiom|phrasal|pair|rule|meaning|marathi|synonym|antonym|example|trick|hint)\s*:/im.test(raw) || raw.includes('---');
 
       const chunks = hasLabeledBlocks
@@ -2747,10 +2766,6 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       chunks.forEach((chunk, i) => {
         const parsed = parseSmartCardBlock(chunk, sType);
         if (parsed && parsed.front && parsed.back) {
-          const { exact } = findWordCollisions(parsed.front);
-          if (exact) {
-            skippedDuplicates++;
-          } else {
             appData.cards.push({
               id: `imp-${Date.now()}-${i}`, folderId: targetFid, subjectType: sType,
               front: parsed.front, back: parsed.back, revisionNotes: parsed.revisionNotes || '',
@@ -2759,7 +2774,6 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
               hint: parsed.hint || '', tags: [], box: 1, nextReview: Date.now() - 1000, status: 'new', starred: false, image: null, imageSide: 'both', imgFit: 'cover', mistakeCount: 0
             });
             added++;
-          }
         }
       });
 
@@ -2768,7 +2782,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       document.getElementById('bulkImportText').value = '';
       closeModal('importModal');
       renderAll();
-      alert(`✅ Imported ${added} cards! ${skippedDuplicates > 0 ? `(Skipped ${skippedDuplicates} duplicate words)` : ''}`);
+      alert(`Imported ${added} cards.`);
     }
 
     function openAiGenModal(forceFolderId = null) { populateFolderDropdown('aiGenFolderSelect', forceFolderId || activeFolderId); openModal('aiGenModal'); }
@@ -2787,7 +2801,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
         let added = 0;
         if (Array.isArray(arr)) {
           arr.forEach((item, i) => {
-            if (item.front && item.back && !findWordCollisions(item.front).exact) {
+            if (item.front && item.back) {
               appData.cards.push({
                 id: `ai-${Date.now()}-${i}`, folderId: targetFid, subjectType: sType,
                 front: String(item.front), back: String(item.back),
@@ -2800,7 +2814,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
           });
         }
         activeFolderId = targetFid; saveToStorage(); renderAll();
-        st.className = 'p-2.5 rounded-xl text-xs bg-emerald-500/20 text-emerald-500'; st.textContent = `✅ Added ${added} non-duplicate ${schema.name} cards!`;
+        st.className = 'p-2.5 rounded-xl text-xs bg-emerald-500/20 text-emerald-500'; st.textContent = `✅ Added ${added} ${schema.name} cards!`;
         setTimeout(() => { closeModal('aiGenModal'); st.classList.add('hidden'); }, 900);
       } catch (e) { st.className = 'p-2.5 rounded-xl text-xs bg-rose-500/20 text-rose-500'; st.textContent = `Error: ${e.message}`; }
     }
@@ -3215,7 +3229,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       try{
         if(f.size>25*1024*1024)throw Error('Batch exceeds 25 MiB');
         const target=document.getElementById('batchFolder').value;
-        const {out,counts}=buildBatch(appData,JSON.parse(await f.text()),target);
+        const {out,counts}=buildBatch(appData,JSON.parse(await f.text()),target,document.getElementById('batchCopies').checked);
         if(!confirm('Add: '+counts.added+' | Update: '+counts.updated+' | Unchanged: '+counts.unchanged+' — Apply batch?'))return;
         const gate=document.createElement('div');gate.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#111827;color:white;display:grid;place-items:center';gate.textContent='Saving vocabulary batch…';document.body.append(gate);
         try{await persistLibrary(out,true);appData=out;activeFolderId=target;currentCardIndex=0;isFlipped=false;dirty=false;storageStatus('✓ Saved locally');renderAll();alert('Batch saved successfully');}finally{gate.remove();}
@@ -3230,11 +3244,11 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       const val = e.target.value;
       if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
       searchDebounceTimer = setTimeout(() => {
+        compareExact = false;
         searchQuery = val;
         currentCardIndex = 0;
         tableRenderLimit = 40;
         isHintVisible = false;
-        updateGlobalWordRadar(searchQuery);
         renderAll();
       }, 150);
     });
