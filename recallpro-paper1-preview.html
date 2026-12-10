@@ -208,7 +208,7 @@
 #p1Dialog button:disabled{opacity:.45;cursor:default}
 #p1Summary,#p1Message{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55}
 </style>
-<div id="p1Toolbar"><strong>Paper 1 · English &amp; Marathi</strong><button class="p1Primary" id="p1Library" type="button">Library</button><button id="p1Cloud" type="button">ChatGPT Inbox</button><button id="p1Open" type="button">Import batch</button></div>
+<div id="p1Toolbar"><strong>Paper 1 · English &amp; Marathi</strong><button class="p1Primary" id="p1Library" type="button">Library</button><button id="p1Academic" type="button">Syllabus &amp; PYQs</button><button id="p1Cloud" type="button">ChatGPT Inbox</button><button id="p1Open" type="button">Import batch</button></div>
 <dialog id="p1Dialog"><h2 style="font-size:22px;font-weight:800;margin:0 0 6px">Add learning batch</h2><p style="font-size:13px;margin-bottom:14px;color:var(--text-sub)">Review the folder and changes before saving. Existing card progress stays intact.</p><label for="p1Json" style="display:block;font-weight:700;font-size:13px">Batch JSON</label><textarea id="p1Json" placeholder="Paste a Paper 1 batch from ChatGPT"></textarea><label for="p1Target" style="display:block;font-size:13px;margin:10px 0 4px;font-weight:700">Destination folder</label><select id="p1Target" style="width:100%;min-height:44px;background:var(--bg-sub);color:var(--text-main);border:1px solid var(--border-col);border-radius:12px;padding:8px"><option value="">Use the batch’s folder path</option></select><p style="font-size:12px;color:var(--text-sub);margin-top:5px">Choose an existing folder if the supplied path differs from your saved library.</p><label for="p1File" style="display:block;font-size:13px;margin:10px 0 4px">Or choose a batch file</label><input id="p1File" type="file" accept=".json,application/json"><div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0"><button id="p1Preview" type="button">Preview</button><button class="p1Primary" id="p1Apply" type="button" disabled>Save to Recall Pro</button><button id="p1Close" type="button">Close</button></div><p id="p1Summary" aria-live="polite"></p><p id="p1Message" role="status" style="margin-top:8px"></p></dialog>
 
 <style>
@@ -255,7 +255,7 @@
 @media(max-width:530px){.p1LibGrid{grid-template-columns:1fr}.p1LibStat{padding:10px}.p1LibStats{gap:6px}#p1LibraryDialog{border-radius:18px}.p1LibHeader{position:static}}
 </style>
 <dialog id="p1LibraryDialog" aria-labelledby="p1LibTitle">
- <header class="p1LibHeader"><div><div class="p1LibEyebrow">Recall Pro · Paper 1</div><h1 id="p1LibTitle">Your language library</h1></div><button class="p1LibButton" id="p1LibClose" type="button">Continue studying →</button></header>
+ <header class="p1LibHeader"><div><div class="p1LibEyebrow">Recall Pro · Paper 1</div><h1 id="p1LibTitle">Your language library</h1></div><div class="p1LibActions"><button class="p1LibButton" id="p1AcadFromLibrary" type="button">Syllabus &amp; PYQs</button><button class="p1LibButton" id="p1LibClose" type="button">Continue studying →</button></div></header>
  <div class="p1LibBody">
   <nav id="p1LibCrumbs" class="p1LibCrumbs" aria-label="Folder navigation"></nav>
   <div id="p1LibStats" class="p1LibStats"></div>
@@ -268,6 +268,39 @@
   </section>
  </div>
 </dialog>
+
+
+<style>
+#p1AcadDialog{width:min(1000px,96vw);max-width:96vw;max-height:93dvh;overflow:auto;padding:0;border:1px solid var(--border-col);border-radius:24px;background:var(--bg-panel);color:var(--text-main)}
+#p1AcadDialog::backdrop{background:#030712c9}
+#p1AcadDialog button,#p1AcadDialog input,#p1AcadDialog select,#p1AcadDialog textarea{color:inherit;font:inherit}
+#p1AcadDialog button{min-height:44px}
+#p1AcadDialog button[aria-pressed=true]{background:var(--accent);color:#fff}
+#p1AcadDialog .p1LibStats{grid-template-columns:repeat(4,minmax(0,1fr))}
+#p1AcadDialog summary{cursor:pointer;font-weight:750;padding:12px 0;overflow-wrap:anywhere}
+.p1AcadChapter,.p1AcadTopic,.p1AcadDetail,.p1AcadQuestion{border:1px solid var(--border-col);border-radius:14px;padding:0 14px 8px;background:var(--bg-sub);margin-bottom:10px}
+.p1AcadTopic,.p1AcadQuestion{background:var(--bg-panel)}
+.p1AcadTopic p,.p1AcadDetail p,.p1AcadQuestion p{margin:8px 0;overflow-wrap:anywhere}
+.p1AcadTopic .p1LibActions{margin:10px 0}
+.p1AcadText{white-space:pre-wrap;font-size:14px;line-height:1.7}
+.p1AcadSelect,#p1AcadText{background:var(--bg-sub);border:1px solid var(--border-col);border-radius:10px;padding:10px;min-height:44px}
+#p1AcadText{width:100%;min-height:110px;resize:vertical;font:12px ui-monospace,monospace!important;margin:10px 0}
+#p1AcadChapters{min-width:0}
+#p1AcadMessage{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:560px){#p1AcadDialog .p1LibStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<dialog id="p1AcadDialog" aria-labelledby="p1AcadTitle">
+<header class="p1LibHeader"><div><div class="p1LibEyebrow">Recall Pro · Paper 1</div><h1 id="p1AcadTitle">Syllabus &amp; PYQs</h1></div><button id="p1AcadClose" class="p1LibButton" type="button">Close</button></header>
+<div class="p1LibBody">
+<div class="p1LibActions"><button type="button" id="p1AcadEnglish" class="p1LibButton" aria-pressed="true">English</button><button type="button" id="p1AcadMarathi" class="p1LibButton" aria-pressed="false">मराठी</button></div>
+<div id="p1AcadStats" class="p1LibStats"></div>
+<section class="p1LibProgress"><h2 id="p1AcadProgress">No topics imported yet</h2><div class="p1LibBar"><div id="p1AcadFill" style="background:#34b98d;width:0%"></div></div><p class="p1LibMuted">Progress is based on imported topics, not the entire official syllabus.</p></section>
+<div class="p1LibSearch"><input id="p1AcadQuery" type="search" aria-label="Search topics" placeholder="Search chapter, topic or notes"><select id="p1AcadFilter" aria-label="Filter topics"><option value="all">All topics</option><option value="pending">Remaining</option><option value="due">Revision due</option><option value="important">Important topics</option></select></div>
+<div id="p1AcadChapters"></div>
+<p id="p1AcadMessage" class="p1LibMuted" role="status" aria-live="polite"></p>
+<details id="p1AcadImport" class="p1AcadChapter"><summary>Add audited academic batch</summary><p class="p1LibMuted">Use ChatGPT Inbox or import structured JSON. Existing completion and revision history are preserved.</p><textarea id="p1AcadText" aria-label="Academic batch JSON" placeholder="Paste paper1.academic.v1 JSON"></textarea><input type="file" id="p1AcadFile" accept=".json,application/json"><div class="p1LibActions" style="margin-top:12px"><button id="p1AcadPreview" type="button" class="p1LibButton">Preview</button><button id="p1AcadSave" type="button" class="p1LibButton p1LibPrimary" disabled>Save batch</button></div></details>
+<button type="button" id="p1AcadExport" class="p1LibButton">Export academic backup</button>
+</div></dialog>
 
 <div id="storageGate" style="position:fixed;inset:0;z-index:2147483647;background:#111827;color:white;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center"><div><p id="storageGateMessage">Opening your vocabulary library…</p><button type="button" onclick="location.reload()" style="padding:12px;border:1px solid white;border-radius:8px">Retry</button></div></div>
   <!-- ==================== LIVE GLOBAL WORD RADAR ALERT BAR ==================== -->
@@ -3575,7 +3608,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     $('p1Dialog').showModal();
     try {
       const raw = sessionStorage.getItem(SLOT);
-      if (raw) { $('p1Json').value = raw; preview(); }
+      if (raw && JSON.parse(raw)?.schema === 2) { $('p1Json').value = raw; preview(); }
     } catch(e) { fail(e); }
   }
   function validateImageReference(ref) {
@@ -3730,7 +3763,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
   $('p1Dialog').addEventListener('close', () => { staged = null; });
   // The user controls the import: returning from the private inbox never writes automatically.
   try {
-    if (sessionStorage.getItem(SLOT)) {
+    if (JSON.parse(sessionStorage.getItem(SLOT)||'null')?.schema === 2) {
       const observer = new MutationObserver(() => {
         if (!$('storageGate') && db) { observer.disconnect(); open(); }
       });
@@ -3852,5 +3885,6 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
   if(!boot()){const observer=new MutationObserver(()=>{if(boot())observer.disconnect()});observer.observe(document.body,{childList:true,subtree:true});}
 })();
 </script>
+<script src="paper1-academic.js"></script>
 </body>
 </html>
