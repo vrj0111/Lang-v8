@@ -209,7 +209,7 @@
 #p1Summary,#p1Message{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55}
 </style>
 <div id="p1Toolbar"><strong>Paper 1 · English &amp; Marathi</strong><button class="p1Primary" id="p1Library" type="button">Library</button><button id="p1Cloud" type="button">ChatGPT Inbox</button><button id="p1Open" type="button">Import batch</button></div>
-<dialog id="p1Dialog"><h2 style="font-size:22px;font-weight:800;margin:0 0 6px">Add learning batch</h2><p style="font-size:13px;margin-bottom:14px;color:var(--text-sub)">Review the folder and changes before saving. Existing card progress stays intact.</p><label for="p1Json" style="display:block;font-weight:700;font-size:13px">Batch JSON</label><textarea id="p1Json" placeholder="Paste a Paper 1 batch from ChatGPT"></textarea><label for="p1File" style="display:block;font-size:13px;margin:10px 0 4px">Or choose a batch file</label><input id="p1File" type="file" accept=".json,application/json"><div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0"><button id="p1Preview" type="button">Preview</button><button class="p1Primary" id="p1Apply" type="button" disabled>Save to Recall Pro</button><button id="p1Close" type="button">Close</button></div><p id="p1Summary" aria-live="polite"></p><p id="p1Message" role="status" style="margin-top:8px"></p></dialog>
+<dialog id="p1Dialog"><h2 style="font-size:22px;font-weight:800;margin:0 0 6px">Add learning batch</h2><p style="font-size:13px;margin-bottom:14px;color:var(--text-sub)">Review the folder and changes before saving. Existing card progress stays intact.</p><label for="p1Json" style="display:block;font-weight:700;font-size:13px">Batch JSON</label><textarea id="p1Json" placeholder="Paste a Paper 1 batch from ChatGPT"></textarea><label for="p1Target" style="display:block;font-size:13px;margin:10px 0 4px;font-weight:700">Destination folder</label><select id="p1Target" style="width:100%;min-height:44px;background:var(--bg-sub);color:var(--text-main);border:1px solid var(--border-col);border-radius:12px;padding:8px"><option value="">Use the batch’s folder path</option></select><p style="font-size:12px;color:var(--text-sub);margin-top:5px">Choose an existing folder if the supplied path differs from your saved library.</p><label for="p1File" style="display:block;font-size:13px;margin:10px 0 4px">Or choose a batch file</label><input id="p1File" type="file" accept=".json,application/json"><div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0"><button id="p1Preview" type="button">Preview</button><button class="p1Primary" id="p1Apply" type="button" disabled>Save to Recall Pro</button><button id="p1Close" type="button">Close</button></div><p id="p1Summary" aria-live="polite"></p><p id="p1Message" role="status" style="margin-top:8px"></p></dialog>
 
 <style>
 #p1LibraryDialog{width:min(1040px,96vw);max-width:96vw;max-height:93dvh;overflow:auto;padding:0;border:1px solid var(--border-col);border-radius:24px;background:var(--bg-panel);color:var(--text-main);box-shadow:0 20px 80px #0005}
@@ -3510,7 +3510,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
   const $ = id => document.getElementById(id);
   let staged = null;
   const fail = e => { $('p1Message').textContent = e instanceof Error ? e.message : String(e); };
-  function prepare(data, packet) {
+  function prepare(data, packet, overrideId='') {
     if (!packet || typeof packet.batchId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/.test(packet.batchId)) throw Error('A stable batchId is required.');
     if (!Array.isArray(packet.folderPath) || !packet.folderPath.length || packet.folderPath.length > 5) throw Error('Choose a folder path of 1–5 levels.');
     if (!Object.prototype.hasOwnProperty.call(SUBJECT_SCHEMAS, packet.subjectType)) throw Error('Unknown language card type.');
@@ -3520,7 +3520,12 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     const folders = data.folders.slice();
     let parentId = null;
     const created = [];
-    for (const raw of packet.folderPath) {
+    const explicitTarget=overrideId||packet.targetFolderId||'';
+    if(explicitTarget){
+      if(typeof explicitTarget!=='string'||!folders.some(f=>f.id===explicitTarget))throw Error('Selected destination folder no longer exists.');
+      parentId=explicitTarget;
+    }
+    for (const raw of explicitTarget?[]:packet.folderPath) {
       if (typeof raw !== 'string' || !raw.trim() || raw.trim().length > 150) throw Error('Invalid folder name.');
       const name = raw.trim();
       const matches = folders.filter(f => (f.parentId || null) === parentId && titleKey(f.name) === titleKey(name));
@@ -3552,7 +3557,9 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     const {out, counts} = buildBatch(input, packet, target.id);
     out.paper1AppliedBatches = [...receipts, {id:packet.batchId, at:new Date().toISOString(), folderId:target.id, counts}];
     validateLibrary(out);
-    return {out, counts, target, created, warnings};
+    const path=[];let f=target;
+    while(f){path.unshift(f.name);f=f.parentId?folders.find(x=>x.id===f.parentId):null;}
+    return {out, counts, target, created, warnings, path};
   }
   function open() {
     if (!db || $('storageGate')) { alert('Library is still opening.'); return; }
@@ -3562,6 +3569,9 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     $('p1Apply').disabled = true;
     $('p1Message').textContent = '';
     $('p1Summary').textContent = '';
+    const choice=$('p1Target');choice.replaceChildren(new Option('Use the batch’s folder path',''));
+    for(const f of appData.folders){choice.add(new Option(getBreadcrumbPath(f.id).map(x=>x.name).join(' › ')+' · '+(f.subjectType||'vocab'),f.id));}
+    choice.value='';
     $('p1Dialog').showModal();
     try {
       const raw = sessionStorage.getItem(SLOT);
@@ -3654,7 +3664,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     $('p1Message').textContent = '';
     $('p1Summary').textContent = '';
     previewBusy=true;
-    $('p1Preview').disabled=true;$('p1Close').disabled=true;$('p1Json').disabled=true;$('p1File').disabled=true;
+    $('p1Preview').disabled=true;$('p1Close').disabled=true;$('p1Json').disabled=true;$('p1File').disabled=true;$('p1Target').disabled=true;
     try {
       if (dirty || pending) throw Error('Finish saving your existing changes first.');
       const startRevision=revision;
@@ -3663,9 +3673,9 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       const packet = JSON.parse(raw);
       const imageCount=await resolveImages(packet, message=>{$('p1Message').textContent=message});
       if(dirty||pending||startRevision!==revision)throw Error('Library changed. Preview the batch again.');
-      const result = prepare(appData, packet);
+      const result = prepare(appData, packet, $('p1Target').value);
       staged = { ...result, revision, packet };
-      $('p1Summary').textContent = packet.folderPath.join(' › ') + '\n' +
+      $('p1Summary').textContent = result.path.join(' › ') + '\n' +
         result.counts.added + ' new · ' + result.counts.updated + ' merged · ' + result.counts.unchanged + ' unchanged\n' +
         (imageCount ? imageCount+' internet reference image(s) downloaded for the card backs.\n' : '') +
         (result.created.length ? 'New folders: ' + result.created.join(', ') + '\n' : '') +
@@ -3674,12 +3684,12 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       $('p1Message').textContent='';
       $('p1Apply').disabled = false;
     } catch(e) { fail(e); }
-    finally{previewBusy=false;$('p1Preview').disabled=false;$('p1Close').disabled=false;$('p1Json').disabled=false;$('p1File').disabled=false;}
+    finally{previewBusy=false;$('p1Preview').disabled=false;$('p1Close').disabled=false;$('p1Json').disabled=false;$('p1File').disabled=false;$('p1Target').disabled=false;}
   }
   async function apply() {
     if (!staged || dirty || pending || staged.revision !== revision) { fail(Error('Library changed. Preview the batch again.')); return; }
     const work = staged;
-    $('p1Apply').disabled = true; $('p1Preview').disabled = true; $('p1Close').disabled = true; $('p1Json').disabled = true; $('p1File').disabled = true;
+    $('p1Apply').disabled = true; $('p1Preview').disabled = true; $('p1Close').disabled = true; $('p1Json').disabled = true; $('p1File').disabled = true; $('p1Target').disabled = true;
     $('p1Message').textContent = 'Saving your batch…';
     try {
       // Atomic write to existing database; no extra full-library recovery snapshot.
@@ -3697,7 +3707,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       fail(Error('Not saved. Existing library was not replaced. ' + (e.message || e.name || 'Storage error')));
       $('p1Apply').disabled = false;
     } finally {
-      $('p1Preview').disabled = false; $('p1Close').disabled = false; $('p1Json').disabled = false; $('p1File').disabled = false;
+      $('p1Preview').disabled = false; $('p1Close').disabled = false; $('p1Json').disabled = false; $('p1File').disabled = false; $('p1Target').disabled = false;
     }
   }
   $('p1Open').addEventListener('click', open);
@@ -3709,7 +3719,9 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
   $('p1Apply').addEventListener('click', apply);
   $('p1Close').addEventListener('click', () => { staged = null; $('p1Dialog').close(); });
   $('p1Dialog').addEventListener('cancel', e => { if ($('p1Close').disabled) e.preventDefault(); else staged = null; });
-  $('p1Json').addEventListener('input', () => { staged = null; $('p1Apply').disabled = true; $('p1Summary').textContent = ''; });
+  function invalidatePreview(){staged=null;$('p1Apply').disabled=true;$('p1Summary').textContent='';}
+  $('p1Json').addEventListener('input',invalidatePreview);
+  $('p1Target').addEventListener('change',invalidatePreview);
   $('p1File').addEventListener('change', async e => {
     const f = e.target.files?.[0]; if (!f) return;
     try { if (f.size > 6000000) throw Error('Use the existing file importer for larger batches.'); $('p1Json').value = await f.text(); preview(); }
