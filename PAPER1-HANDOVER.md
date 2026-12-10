@@ -1,0 +1,37 @@
+# Recall Pro — Paper 1 integration checkpoint
+
+Preview: https://vrj0111.github.io/Lang-v8/recallpro-paper1-preview.html
+
+## Scope
+The original flashcard app and existing local storage remain separate from the new academic checklist. Existing text/image batches use schema 2. Academic batches use `paper1.academic.v1`. The private inbox routes both through the same authenticated owner-specific read workflow. The academic store is separate IndexedDB (recallpro-paper1-academic-v1); no flashcard archive rewrite is needed for checklist changes.
+
+## Academic batch contract
+```json
+{
+  "schema": "paper1.academic.v1",
+  "batchId": "unique-audited-batch-id",
+  "topics": [
+    {
+      "id": "stable-topic-id",
+      "language": "English",
+      "chapter": "Actual audited chapter",
+      "topic": "Actual audited topic",
+      "source": "Exact source and location",
+      "order": 1,
+      "importance": "Unaudited",
+      "notes": [],
+      "pyqs": []
+    }
+  ]
+}
+```
+
+The example is a schema illustration, not study content. Use English or Marathi. Importance values: Unaudited, Very Important, Important, Moderate, Low. Non-Unaudited importance requires importanceEvidence. For PYQs include paper (canonical exam/year/stage identifier), number (string), source (paper citation), stem (original wording), options (original ordered strings), keyStatus (unverified, provisional, official-final, withdrawn), answer (1-based original option number or null), keySource (required for assessed keys), explanation (optional). Preserve actual wording and source. Do not invent key evidence. No verified syllabus is prefilled.
+
+Maximum 100 topics per batch, 150 questions per topic; cloud inbox payload is limited to 512 KiB. Keep smaller batches. Reuse stable topic IDs and question identity. A repeated batch ID is rejected. A duplicate normalized topic with a different ID or conflicting PYQ is blocked rather than overwritten. Existing notes append; completion and revision history stay intact. Status is changed in the checklist, not asserted by the content import.
+
+## Testing
+16 extracted academic logic checks passed (immutable input, original options, no fabricated progress, replay, normalized duplicates, conflicts, importance/key evidence, review intervals, history, calendar rollover). Inline JS syntax passed. No actual browser or physical-iPad execution for this academic increment. Prior text/image transfer was accepted on iPad, but this does not verify academic delivery. Original app files not modified. No paid services added.
+
+## Next steps
+Verify live preview and a real audited academic batch in the authenticated inbox; verify reload and device persistence. Add backup restore and safe correction workflow before relying on this as the sole copy of academic records. Current export is a full local backup file, restore UI is not implemented. Cross-device academic status synchronization and graphical revision calendar remain pending. Study content should be populated from verified subject projects.
