@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://pqnamitwurghnvjmqnpf.supabase.co; form-action 'none'; base-uri 'none'">
+<title>Recall Pro · ChatGPT Inbox</title>
+<style>
+:root{color-scheme:dark;background:#090d16;color:#f8fafc;font:16px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;padding:24px}main{max-width:720px;margin:auto}header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.04em;margin:5px 0}p{line-height:1.55;color:#a9b7cd}small{color:#a9b7cd}section,article{background:#131d2e;border:1px solid #27344a;border-radius:18px;padding:20px;margin-bottom:14px}label{display:block;margin-top:14px;font-size:14px;font-weight:600}input{display:block;width:100%;padding:13px;margin-top:7px;background:#0c1421;color:#fff;border:1px solid #3a4861;border-radius:10px;font:inherit}button,a{font:inherit;font-weight:650;text-decoration:none;color:#fff;background:#293a55;border:1px solid #405473;border-radius:11px;padding:11px 15px;cursor:pointer;min-height:44px}button.primary{background:#4e46c6;border-color:#8178ed}button:disabled{opacity:.5}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #a5b4fc;outline-offset:3px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}#status{white-space:pre-wrap;overflow-wrap:anywhere}h2{font-size:18px;margin:0 0 8px}.path{font-weight:650;overflow-wrap:anywhere}#list article{padding:16px}
+</style></head>
+<body><main><header><div><small>RECALL PRO · PAPER 1</small><h1>ChatGPT Inbox</h1></div><a href="recallpro-paper1-preview.html">← Library</a></header>
+<section id="signIn"><h2>Connect your private study account</h2><p>Use your existing ZIDD account. Your password goes only to its existing authentication service. Nothing from your current flashcard library is uploaded.</p><form id="login"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required></label><div class="actions"><button type="submit" id="loginButton" class="primary">Sign in</button></div></form></section>
+<section id="inbox" hidden><div class="row"><div><h2>Learning batches</h2><small>Choose a batch to review in your library.</small></div><button id="reload" type="button">Refresh</button></div><p id="account"></p><div id="list"></div><div class="actions"><button id="more" type="button" hidden>Load more</button><button id="logout" type="button">Sign out</button></div></section>
+<p id="status" role="status" aria-live="polite"></p></main>
+<script>
+'use strict';
+const base='https://pqnamitwurghnvjmqnpf.supabase.co';
+const apiKey="sb_publishable__FMe6m5FDlc-G7MfIc72Uw_N0sAktR-";
+const SLOT='recallpro-paper1-pending-v1';
+const $=id=>document.getElementById(id);
+let token='',offset=0,account='',busy=false;
+const tell=s=>{$('status').textContent=s};
+async function request(path,options={}){
+ const res=await fetch(base+path,{...options,headers:{apikey:apiKey,...(token?{Authorization:'Bearer '+token}:{}),...(options.headers||{})},cache:'no-store',referrerPolicy:'no-referrer'});
+ const body=await res.json().catch(()=>null);
+ if(!res.ok)throw Error(res.status===401?'Session expired or sign-in failed. Please sign in again.':(body?.message||body?.msg||body?.error_description||'Request failed ('+res.status+')'));
+ return body;
+}
+function signOut(){
+ token='';account='';offset=0;$('inbox').hidden=true;$('signIn').hidden=false;$('account').textContent='';$('list').replaceChildren();$('password').value='';tell('Signed out of this inbox.');
+}
+async function load(reset){
+ if(!token||busy)return;
+ busy=true;$('reload').disabled=true;$('more').disabled=true;tell('Loading your private batches…');
+ try{
+  if(reset){offset=0;$('list').replaceChildren();}
+  const rows=await request('/rest/v1/recallpro_inbox?select=batch_id,created_at,payload&order=created_at.desc,batch_id.asc&limit=25&offset='+offset);
+  if(!Array.isArray(rows))throw Error('Unexpected inbox response.');
+  if(reset&&!rows.length){const el=document.createElement('p');el.textContent='No batches yet. Ask ChatGPT to add your next learning batch to Recall Pro.';$('list').append(el);}
+  for(const row of rows){
+   const data=row.payload,article=document.createElement('article'),title=document.createElement('div'),meta=document.createElement('p'),button=document.createElement('button');
+   title.className='path';title.textContent=Array.isArray(data?.folderPath)?data.folderPath.join(' › '):'Unclassified batch';
+   meta.textContent=(Array.isArray(data?.cards)?data.cards.length:0)+' cards · '+new Date(row.created_at).toLocaleDateString()+' · '+row.batch_id;
+   button.textContent='Review in Recall Pro';button.className='primary';button.type='button';
+   button.onclick=()=>{try{
+      if(!data||data.schema!==2||!Array.isArray(data.cards)||!data.cards.length||data.cards.length>100||!Array.isArray(data.folderPath))throw Error('Invalid batch. Ask ChatGPT for a corrected batch.');
+      if(sessionStorage.getItem(SLOT)&&!confirm('Replace the unimported batch currently waiting on this tab?'))return;
+      sessionStorage.setItem(SLOT,JSON.stringify({...data,batchId:row.batch_id}));
+      token='';location.href='recallpro-paper1-preview.html';
+     }catch(e){tell(e.message)}};
+   article.append(title,meta,button);$('list').append(article);
+  }
+  offset+=rows.length;$('more').hidden=rows.length<25;tell('');
+ }catch(e){tell(e.message)}
+ finally{busy=false;$('reload').disabled=false;$('more').disabled=false}
+}
+$('login').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;busy=true;$('loginButton').disabled=true;tell('Connecting…');
+ try{
+  const email=$('email').value.trim(),password=$('password').value;
+  const session=await request('/auth/v1/token?grant_type=password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+  if(typeof session?.access_token!=='string')throw Error('Sign-in did not return a session.');
+  token=session.access_token;account=session.user?.email||email;
+  $('password').value='';$('account').textContent='Signed in as '+account;
+  $('signIn').hidden=true;$('inbox').hidden=false;
+  busy=false;await load(true);
+ }catch(e){tell(e.message)}
+ finally{busy=false;$('loginButton').disabled=false;$('password').value=''}
+});
+$('reload').addEventListener('click',()=>load(true));$('more').addEventListener('click',()=>load(false));$('logout').addEventListener('click',signOut);
+window.addEventListener('pagehide',()=>{token='';$('password').value=''});
+</script></body></html>
