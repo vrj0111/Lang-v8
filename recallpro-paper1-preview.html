@@ -1054,7 +1054,7 @@ function buildBatch(data,batch,target){
   for(const [from,to] of [['marathi','f1'],['example','f4'],['trick','hint'],['pos','pos'],['source','source'],['pronunciation','pronunciation'],['revisionNotes','revisionNotes']])if(Object.prototype.hasOwnProperty.call(row,from))c[to]=string(row[from]);
   if(row.illustration){const img=image(row.illustration);c.image=img.data;c.imageAlt=img.alt;c.imageSide='back';}
   for(const field of ['synonyms','antonyms','confusionPairs','similarIdioms'])if(Object.prototype.hasOwnProperty.call(row,field)){c[field]=rel(row[field]);if(c.subjectType==='vocab'&&['synonyms','antonyms'].includes(field))c[field==='synonyms'?'f2':'f3']=c[field].map(v=>v.word+' — '+v.meaning).join('\n');}
-  for(const field of ['tags','references','pyq'])if(Object.prototype.hasOwnProperty.call(row,field)){if(!Array.isArray(row[field])||row[field].length>250)throw Error('Invalid '+field);c[field]=[...new Set([...(Array.isArray(c[field])?c[field]:[]),...row[field].map(v=>string(v))])];}
+  for(const field of ['tags','references','pyq','imageCredits'])if(Object.prototype.hasOwnProperty.call(row,field)){if(!Array.isArray(row[field])||row[field].length>250)throw Error('Invalid '+field);c[field]=[...new Set([...(Array.isArray(c[field])?c[field]:[]),...row[field].map(v=>string(v))])];}
   const result=addOrMerge(out,c,index);
   counts[result.action]++;
   byId.set(result.card.id,result.card);
@@ -1383,7 +1383,7 @@ function buildBatch(data,batch,target){
           changed = true;
         }
       }
-      for (const field of ['tags','references','pyq','synonyms','antonyms','similarIdioms','confusionPairs','reviewHistory','extraImages']) {
+      for (const field of ['tags','references','pyq','imageCredits','synonyms','antonyms','similarIdioms','confusionPairs','reviewHistory','extraImages']) {
         if (!Array.isArray(incoming[field])) continue;
         const keys = new Set((card[field] || []).map(entry => JSON.stringify(entry)));
         for (const entry of incoming[field]) {
@@ -2229,7 +2229,10 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
         for(const v of card[field]){const p=document.createElement('p');p.textContent=comparisonLine(v);section.append(p);if(v.illustration?.data){const im=document.createElement('img');im.src=v.illustration.data;im.alt=v.illustration.alt||v.word;im.className='rich-image';im.style.maxHeight='140px';im.onclick=e=>{e.stopPropagation();enlargePicture(im.src,im.alt)};section.append(im);}}
         extra.append(section);
       }
-      for(const [label,value] of [['Source',card.source],['PYQ references (source-attributed)',Array.isArray(card.references)?card.references.join('\n'):'']])if(value){const div=document.createElement('div');div.className='rich-detail';div.textContent=label+': '+value;extra.append(div);}
+      const refs=Array.isArray(card.references)?card.references.filter(v=>typeof v==='string'):[];
+      const isImageCredit=v=>/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/i.test(v);
+      const credits=[...new Set([...(Array.isArray(card.imageCredits)?card.imageCredits.filter(v=>typeof v==='string'):[]),...refs.filter(isImageCredit)])];
+      for(const [label,value] of [['Source',card.source],['References',refs.filter(v=>!isImageCredit(v)).join('\n')],['Image credit',credits.join('\n')]])if(value){const div=document.createElement('div');div.className='rich-detail';div.textContent=label+': '+value;extra.append(div);}
 
 
       const backTrickEl = document.getElementById('cardBackTrickPill');
@@ -3478,10 +3481,19 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       const old = existing.get(card?.id);
       if (old && (titleKey(old.front) !== titleKey(card.word) || deckKey(input, old) !== deckKey(input, { folderId: target.id, subjectType: packet.subjectType, front: card.word }))) throw Error('Card ID conflicts with an existing card: ' + card.id);
     }
+    const warnings=[];
+    // Existing identical titles can be deliberate across categories/languages. Never silently delete or merge an ambiguous target.
+    for(const card of packet.cards){
+      const key=deckKey(input,{folderId:target.id,subjectType:packet.subjectType,front:card.word});
+      const sameTitle=data.cards.filter(c=>titleKey(c.front)===titleKey(card.word));
+      const scoped=sameTitle.filter(c=>deckKey(input,c)===key);
+      if(scoped.length>1)throw Error('Multiple matching cards for '+card.word+' in this language/category. Compare copies in the library before importing.');
+      if(sameTitle.length>scoped.length)warnings.push(card.word+': same title exists in another category or root. Check the selected folder.');
+    }
     const {out, counts} = buildBatch(input, packet, target.id);
     out.paper1AppliedBatches = [...receipts, {id:packet.batchId, at:new Date().toISOString(), folderId:target.id, counts}];
     validateLibrary(out);
-    return {out, counts, target, created};
+    return {out, counts, target, created, warnings};
   }
   function open() {
     if (!db || $('storageGate')) { alert('Library is still opening.'); return; }
@@ -3568,9 +3580,9 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       if(card.illustration)throw Error('Supply either an embedded image or an image reference, not both.');
       try{card.illustration=await downloadReference(ref)}
       catch(e){throw Error('Image for '+card.word+' could not be downloaded. '+(e.message||'Network or CORS error')+'. Try again or use an embedded image batch.')}
-      const prior=card.references||[];
-      if(!Array.isArray(prior))throw Error('Invalid card references.');
-      card.references=[...new Set([...prior,ref.source+' | '+ref.credit])];
+      const prior=card.imageCredits||[];
+      if(!Array.isArray(prior))throw Error('Invalid image credits.');
+      card.imageCredits=[...new Set([...prior,ref.source+' | '+ref.credit])];
       delete card.imageReference;done++;
     }
     return done;
@@ -3598,6 +3610,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
         result.counts.added + ' new · ' + result.counts.updated + ' merged · ' + result.counts.unchanged + ' unchanged\n' +
         (imageCount ? imageCount+' internet reference image(s) downloaded for the card backs.\n' : '') +
         (result.created.length ? 'New folders: ' + result.created.join(', ') + '\n' : '') +
+        (result.warnings.length ? 'Check possible duplicates:\n'+result.warnings.join('\n')+'\n' : '') +
         'Existing duplicate cards retain their current folder, images and review history. Existing cards are not deleted.';
       $('p1Message').textContent='';
       $('p1Apply').disabled = false;
