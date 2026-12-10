@@ -67,11 +67,14 @@ async function load(reset){
   if(reset&&!rows.length){const el=document.createElement('p');el.textContent='No batches yet. Ask ChatGPT to add your next learning batch to Recall Pro.';$('list').append(el);}
   for(const row of rows){
    const data=row.payload,article=document.createElement('article'),title=document.createElement('div'),meta=document.createElement('p'),button=document.createElement('button');
-   title.className='path';title.textContent=Array.isArray(data?.folderPath)?data.folderPath.join(' › '):'Unclassified batch';
-   meta.textContent=(Array.isArray(data?.cards)?data.cards.length:0)+' cards · '+new Date(row.created_at).toLocaleDateString()+' · '+row.batch_id;
+   const academic=data?.schema==='paper1.academic.v1';
+   title.className='path';title.textContent=academic?'Paper 1 · Syllabus / PYQs':Array.isArray(data?.folderPath)?data.folderPath.join(' › '):'Unclassified batch';
+   meta.textContent=(academic?(Array.isArray(data.topics)?data.topics.length:0)+' topics':(Array.isArray(data?.cards)?data.cards.length:0)+' cards')+' · '+new Date(row.created_at).toLocaleDateString()+' · '+row.batch_id;
    button.textContent='Review in Recall Pro';button.className='primary';button.type='button';
    button.onclick=()=>{try{
-      if(!data||data.schema!==2||!Array.isArray(data.cards)||!data.cards.length||data.cards.length>100||!Array.isArray(data.folderPath))throw Error('Invalid batch. Ask ChatGPT for a corrected batch.');
+      if(academic){
+       if(!Array.isArray(data.topics)||!data.topics.length||data.topics.length>100)throw Error('Invalid academic batch. Ask ChatGPT for a corrected batch.');
+      }else if(!data||data.schema!==2||!Array.isArray(data.cards)||!data.cards.length||data.cards.length>100||!Array.isArray(data.folderPath))throw Error('Invalid batch. Ask ChatGPT for a corrected batch.');
       if(sessionStorage.getItem(SLOT)&&!confirm('Replace the unimported batch currently waiting on this tab?'))return;
       sessionStorage.setItem(SLOT,JSON.stringify({...data,batchId:row.batch_id}));
       location.href='recallpro-paper1-preview.html';
