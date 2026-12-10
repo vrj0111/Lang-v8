@@ -208,8 +208,67 @@
 #p1Dialog button:disabled{opacity:.45;cursor:default}
 #p1Summary,#p1Message{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55}
 </style>
-<div id="p1Toolbar"><strong>Paper 1 · English &amp; Marathi</strong><button class="p1Primary" id="p1Cloud" type="button">ChatGPT Inbox</button><button id="p1Open" type="button">Import batch</button></div>
+<div id="p1Toolbar"><strong>Paper 1 · English &amp; Marathi</strong><button class="p1Primary" id="p1Library" type="button">Library</button><button id="p1Cloud" type="button">ChatGPT Inbox</button><button id="p1Open" type="button">Import batch</button></div>
 <dialog id="p1Dialog"><h2 style="font-size:22px;font-weight:800;margin:0 0 6px">Add learning batch</h2><p style="font-size:13px;margin-bottom:14px;color:var(--text-sub)">Review the folder and changes before saving. Existing card progress stays intact.</p><label for="p1Json" style="display:block;font-weight:700;font-size:13px">Batch JSON</label><textarea id="p1Json" placeholder="Paste a Paper 1 batch from ChatGPT"></textarea><label for="p1File" style="display:block;font-size:13px;margin:10px 0 4px">Or choose a batch file</label><input id="p1File" type="file" accept=".json,application/json"><div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0"><button id="p1Preview" type="button">Preview</button><button class="p1Primary" id="p1Apply" type="button" disabled>Save to Recall Pro</button><button id="p1Close" type="button">Close</button></div><p id="p1Summary" aria-live="polite"></p><p id="p1Message" role="status" style="margin-top:8px"></p></dialog>
+
+<style>
+#p1LibraryDialog{width:min(1040px,96vw);max-width:96vw;max-height:93dvh;overflow:auto;padding:0;border:1px solid var(--border-col);border-radius:24px;background:var(--bg-panel);color:var(--text-main);box-shadow:0 20px 80px #0005}
+#p1LibraryDialog::backdrop{background:#030712c9}
+#p1LibraryDialog button,#p1LibraryDialog input,#p1LibraryDialog select{font:inherit;color:inherit}
+#p1LibraryDialog button{min-height:44px;cursor:pointer}
+#p1LibraryDialog button:focus-visible,#p1LibraryDialog input:focus-visible,#p1LibraryDialog select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.p1LibHeader{position:sticky;top:0;z-index:2;background:var(--bg-panel);border-bottom:1px solid var(--border-col);padding:18px clamp(16px,4vw,28px);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.p1LibHeader h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.04em;font-weight:800;line-height:1.1;margin:6px 0 0}
+.p1LibBody{padding:clamp(16px,4vw,28px);display:grid;gap:20px}
+.p1LibEyebrow{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--text-sub);text-transform:uppercase}
+.p1LibMuted{font-size:12px;line-height:1.5;color:var(--text-sub)}
+.p1LibActions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.p1LibButton{background:var(--bg-muted);border:1px solid var(--border-col);border-radius:12px;padding:10px 14px;font-weight:700!important;font-size:13px!important}
+.p1LibButton.p1LibPrimary{background:var(--accent);color:#fff;border-color:transparent}
+.p1LibButton:disabled{opacity:.45;cursor:default!important}
+.p1LibCrumbs{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px}
+.p1LibCrumbs button{border:0;background:none;text-decoration:underline;text-underline-offset:3px;color:var(--text-main);padding:4px}
+.p1LibStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.p1LibStat{background:var(--bg-sub);border:1px solid var(--border-col);padding:14px;border-radius:16px;min-width:0}
+.p1LibStat b{display:block;font-size:clamp(23px,4vw,32px);letter-spacing:-.04em;line-height:1.1;font-variant-numeric:tabular-nums}
+.p1LibStat span{font-size:12px;color:var(--text-sub);display:block;margin-top:6px}
+.p1LibProgress{background:var(--bg-sub);border:1px solid var(--border-col);border-radius:17px;padding:16px;display:grid;gap:12px}
+.p1LibProgress h2,.p1LibSectionTitle{font-size:16px;font-weight:800}
+.p1LibBar{display:flex;height:10px;background:var(--bg-muted);border-radius:20px;overflow:hidden}
+.p1LibLegend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--text-sub)}
+.p1LibLegend span{display:inline-flex;align-items:center;gap:5px}
+.p1LibLegend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.p1LibSearch{display:flex;gap:8px;flex-wrap:wrap}
+.p1LibSearch input,.p1LibSearch select{border:1px solid var(--border-col);border-radius:12px;background:var(--bg-sub);padding:12px;min-height:44px;font-size:13px!important}
+.p1LibSearch input{flex:1;min-width:130px}
+.p1LibGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.p1LibGrid.list{grid-template-columns:1fr}
+.p1LibFolder{background:var(--bg-sub);border:1px solid var(--border-col);border-radius:17px;padding:16px;display:grid;gap:11px;min-width:0}
+.p1LibFolderHead{width:100%;display:flex;align-items:center;gap:12px;text-align:left;border:0;background:none;padding:0}
+.p1LibFolderHead strong{font-size:15px;font-weight:800;display:block;overflow-wrap:anywhere}
+.p1LibFolderHead .p1LibIcon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:12px;background:var(--bg-muted);font-size:23px}
+.p1LibFolderHead .p1LibArrow{margin-left:auto;color:var(--text-sub)}
+.p1LibFolderFoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.p1LibFolderFoot span{font-size:12px;color:var(--text-sub)}
+.p1LibFolderFoot button{font-size:12px!important;min-height:44px;padding:8px 12px}
+.p1LibEmpty{border:1px dashed var(--border-col);border-radius:14px;padding:18px;color:var(--text-sub);font-size:13px}
+@media(max-width:530px){.p1LibGrid{grid-template-columns:1fr}.p1LibStat{padding:10px}.p1LibStats{gap:6px}#p1LibraryDialog{border-radius:18px}.p1LibHeader{position:static}}
+</style>
+<dialog id="p1LibraryDialog" aria-labelledby="p1LibTitle">
+ <header class="p1LibHeader"><div><div class="p1LibEyebrow">Recall Pro · Paper 1</div><h1 id="p1LibTitle">Your language library</h1></div><button class="p1LibButton" id="p1LibClose" type="button">Continue studying →</button></header>
+ <div class="p1LibBody">
+  <nav id="p1LibCrumbs" class="p1LibCrumbs" aria-label="Folder navigation"></nav>
+  <div id="p1LibStats" class="p1LibStats"></div>
+  <section class="p1LibProgress"><h2>Card learning status</h2><div id="p1LibBar" class="p1LibBar" role="img"></div><div id="p1LibLegend" class="p1LibLegend"></div><p class="p1LibMuted">Recorded flashcard status, not exam mastery or syllabus completion.</p></section>
+  <div id="p1LibScopeActions" class="p1LibActions"></div>
+  <section style="display:grid;gap:12px"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><h2 id="p1LibSectionTitle" class="p1LibSectionTitle">Language folders</h2><button type="button" class="p1LibButton" id="p1LibNew">+ New folder</button></div>
+   <div class="p1LibSearch"><input id="p1LibQuery" type="search" placeholder="Find folders…" aria-label="Find folders"><select id="p1LibSort" aria-label="Folder order"><option value="original">Saved order</option><option value="name">Name / Day number</option></select><button class="p1LibButton" id="p1LibLayout" type="button" aria-pressed="false">List view</button></div>
+   <div id="p1LibGrid" class="p1LibGrid"></div>
+   <p id="p1LibMessage" role="status" class="p1LibMuted"></p>
+  </section>
+ </div>
+</dialog>
+
 <div id="storageGate" style="position:fixed;inset:0;z-index:2147483647;background:#111827;color:white;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center"><div><p id="storageGateMessage">Opening your vocabulary library…</p><button type="button" onclick="location.reload()" style="padding:12px;border:1px solid white;border-radius:8px">Retry</button></div></div>
   <!-- ==================== LIVE GLOBAL WORD RADAR ALERT BAR ==================== -->
   <div id="globalWordRadarBar" class="hidden max-w-7xl w-full mx-auto px-3 sm:px-6 pt-3">
@@ -3667,6 +3726,118 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       else observer.observe(document.body, {childList:true, subtree:true});
     }
   } catch {}
+})();
+</script>
+
+<script>
+(() => {
+  'use strict';
+  const $=id=>document.getElementById(id), dialog=$('p1LibraryDialog');
+  let scope=null, listMode=false;
+  const make=(tag,cls='',value='')=>{const el=document.createElement(tag);if(cls)el.className=cls;if(value!==undefined)el.textContent=value;return el};
+  const button=(label,action,primary=false)=>{const b=make('button','p1LibButton'+(primary?' p1LibPrimary':''),label);b.type='button';b.addEventListener('click',action);return b};
+  function libraryIndex(data,now){
+    const folders=new Map(data.folders.map(f=>[f.id,f]));
+    const children=new Map(),stats=new Map();
+    for(const f of data.folders){
+      const key=f.parentId||null;
+      if(!children.has(key))children.set(key,[]);
+      children.get(key).push(f);
+      stats.set(f.id,{total:0,review:0,starred:0,mastered:0,learning:0,new:0,other:0,direct:0});
+    }
+    const total={total:0,review:0,starred:0,mastered:0,learning:0,new:0,other:0,direct:0};
+    function count(st,c){
+      st.total++;if((c.nextReview||0)<=now)st.review++;if(c.starred)st.starred++;
+      if(['mastered','learning','new'].includes(c.status))st[c.status]++;else st.other++;
+    }
+    for(const c of data.cards){
+      count(total,c);
+      if(stats.has(c.folderId))stats.get(c.folderId).direct++;
+      const seen=new Set();let id=c.folderId;
+      while(id&&folders.has(id)&&!seen.has(id)){seen.add(id);count(stats.get(id),c);id=folders.get(id).parentId;}
+    }
+    return {folders,children,stats,total};
+  }
+  function clearFilters(){
+    clearTimeout(searchDebounceTimer);compareExact=false;dueOnly=false;starredOnly=false;activeTagFilter='';searchQuery='';
+    $('cardSearchInput').value='';includeSubfolders=true;$('includeSubfoldersToggle').checked=true;
+  }
+  function study(id,filter='all'){
+    if(!getFolderById(id))return;
+    dialog.close();clearFilters();dueOnly=filter==='due';starredOnly=filter==='starred';
+    activeFolderId=id;currentCardIndex=0;setStudyMode('flashcards');selectFolder(id);
+  }
+  function browse(id){scope=id;$('p1LibQuery').value='';render();dialog.scrollTop=0;}
+  function addFolder(){dialog.close();openFolderModal(scope);}
+  function renameFolder(id){dialog.close();clearFilters();selectFolder(id);openRenameFolderModal();}
+  function render(){
+    const index=libraryIndex(appData,Date.now());
+    if(scope&&!index.folders.has(scope))scope=null;
+    const st=scope?index.stats.get(scope):index.total;
+    $('p1LibTitle').textContent=scope?index.folders.get(scope).name:'Your language library';
+    const crumbs=$('p1LibCrumbs');crumbs.replaceChildren(button('All languages',()=>browse(null)));
+    if(scope)for(const f of getBreadcrumbPath(scope)){crumbs.append(make('span','p1LibMuted','›'),button(f.name,()=>browse(f.id)));}
+    const metrics=$('p1LibStats');metrics.replaceChildren();
+    for(const [label,n] of [['Cards',st.total],['Ready to review',st.review],['Starred',st.starred]]){
+      const el=make('div','p1LibStat');el.append(make('b','',n.toLocaleString()),make('span','',label));metrics.append(el);
+    }
+    const bar=$('p1LibBar'),legend=$('p1LibLegend');bar.replaceChildren();legend.replaceChildren();
+    const segments=[['Mastered',st.mastered,'#34b98d'],['Learning',st.learning,'#8b82f6'],['New',st.new,'#e1ad59'],['Other / unknown',st.other,'#8794a8']];
+    bar.setAttribute('aria-label',segments.map(([label,n])=>label+': '+n).join(', '));
+    for(const [label,n,color] of segments){
+      if(n&&st.total){const piece=make('div');piece.style.cssText='width:'+(100*n/st.total)+'%;background:'+color;bar.append(piece);}
+      if(label!=='Other / unknown'||n){const item=make('span'),dot=make('i');dot.style.background=color;item.append(dot,document.createTextNode(label+' '+n));legend.append(item);}
+    }
+    const actions=$('p1LibScopeActions');actions.replaceChildren();
+    if(scope){
+      const all=button('Study '+st.total+' cards',()=>study(scope),true);all.disabled=!st.total;
+      const due=button('Review '+st.review+' due',()=>study(scope,'due'));due.disabled=!st.review;
+      const star=button('Starred '+st.starred,()=>study(scope,'starred'));star.disabled=!st.starred;
+      actions.append(all,due,star,button('Rename folder',()=>renameFolder(scope)));
+    }else if(getFolderById(activeFolderId)){
+      actions.append(button('Resume '+getFolderById(activeFolderId).name,()=>dialog.close(),true));
+    }
+    const q=$('p1LibQuery').value.trim().normalize('NFKC').toLowerCase();
+    let folders=index.children.get(scope)||[];
+    if(q){
+      const within=f=>{let p=f.parentId;while(p){if(p===scope)return true;p=index.folders.get(p)?.parentId;}return scope===null;};
+      folders=appData.folders.filter(f=>within(f)&&getBreadcrumbPath(f.id).map(x=>x.name).join(' ').normalize('NFKC').toLowerCase().includes(q));
+    }
+    if($('p1LibSort').value==='name')folders=[...folders].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
+    $('p1LibSectionTitle').textContent=q?'Matching folders':scope?'Subfolders':'Language folders';
+    const grid=$('p1LibGrid');grid.classList.toggle('list',listMode);grid.replaceChildren();
+    for(const f of folders){
+      const v=index.stats.get(f.id),ch=index.children.get(f.id)||[];
+      const card=make('article','p1LibFolder'),head=make('button','p1LibFolderHead');
+      head.type='button';head.addEventListener('click',()=>browse(f.id));
+      const body=make('div');body.style.minWidth='0';body.append(make('strong','',f.name),make('div','p1LibMuted',q?getBreadcrumbPath(f.id).slice(0,-1).map(x=>x.name).join(' › '):ch.length+' subfolder'+(ch.length===1?'':'s')));
+      head.append(make('span','p1LibIcon',f.icon||'📁'),body,make('span','p1LibArrow','›'));
+      const foot=make('div','p1LibFolderFoot');foot.append(make('span','',v.total+' cards · '+v.review+' due'));
+      const go=button('Study →',()=>study(f.id));go.disabled=!v.total;foot.append(go);
+      card.append(head,foot);grid.append(card);
+    }
+    if(!folders.length)grid.append(make('div','p1LibEmpty',q?'No matching folders. Try another search.':scope?'No subfolders. You can study the cards in this folder or create a new subfolder.':'No language folders found.'));
+    $('p1LibMessage').textContent=scope?st.direct+' cards stored directly here; totals include all nested folders.':'Existing folders are displayed as saved. No cards or folders were moved, deleted or recreated.';
+  }
+  function open(){
+    if(!db||$('storageGate'))return;
+    if($('p1Dialog').open||dialog.open)return;
+    stopAutoPlay();stopSpeedCram();scope=null;$('p1LibQuery').value='';
+    render();dialog.showModal();dialog.scrollTop=0;
+  }
+  $('p1Library').addEventListener('click',open);
+  $('p1LibClose').addEventListener('click',()=>dialog.close());
+  $('p1LibNew').addEventListener('click',addFolder);
+  $('p1LibQuery').addEventListener('input',render);
+  $('p1LibSort').addEventListener('change',render);
+  $('p1LibLayout').addEventListener('click',()=>{listMode=!listMode;$('p1LibLayout').textContent=listMode?'Grid view':'List view';$('p1LibLayout').setAttribute('aria-pressed',String(listMode));render();});
+  // Open the library as the normal landing screen, but never interrupt a queued import.
+  const boot=()=>{
+    if($('storageGate')||!db)return false;
+    try{if(sessionStorage.getItem('recallpro-paper1-pending-v1'))return true;}catch{}
+    open();return true;
+  };
+  if(!boot()){const observer=new MutationObserver(()=>{if(boot())observer.disconnect()});observer.observe(document.body,{childList:true,subtree:true});}
 })();
 </script>
 </body>
