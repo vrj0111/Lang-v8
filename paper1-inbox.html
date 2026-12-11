@@ -3,11 +3,11 @@
 <meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://pqnamitwurghnvjmqnpf.supabase.co; form-action 'none'; base-uri 'none'">
 <title>Recall Pro · ChatGPT Inbox</title>
 <style>
-:root{color-scheme:dark;background:#090d16;color:#f8fafc;font:16px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;padding:24px}main{max-width:720px;margin:auto}header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.04em;margin:5px 0}p{line-height:1.55;color:#a9b7cd}small{color:#a9b7cd}section,article{background:#131d2e;border:1px solid #27344a;border-radius:18px;padding:20px;margin-bottom:14px}label{display:block;margin-top:14px;font-size:14px;font-weight:600}input{display:block;width:100%;padding:13px;margin-top:7px;background:#0c1421;color:#fff;border:1px solid #3a4861;border-radius:10px;font:inherit}button,a{font:inherit;font-weight:650;text-decoration:none;color:#fff;background:#293a55;border:1px solid #405473;border-radius:11px;padding:11px 15px;cursor:pointer;min-height:44px}button.primary{background:#4e46c6;border-color:#8178ed}button:disabled{opacity:.5}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #a5b4fc;outline-offset:3px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}#status{white-space:pre-wrap;overflow-wrap:anywhere}h2{font-size:18px;margin:0 0 8px}.path{font-weight:650;overflow-wrap:anywhere}#list article{padding:16px}
+:root{color-scheme:dark;background:#090d16;color:#f8fafc;font:16px system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;padding:24px}main{max-width:720px;margin:auto}header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:28px}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.04em;margin:5px 0}p{line-height:1.55;color:#a9b7cd}small{color:#a9b7cd}section,article{background:#131d2e;border:1px solid #27344a;border-radius:18px;padding:20px;margin-bottom:14px}label{display:block;margin-top:14px;font-size:14px;font-weight:600}input{display:block;width:100%;padding:13px;margin-top:7px;background:#0c1421;color:#fff;border:1px solid #3a4861;border-radius:10px;font:inherit}button,a{font:inherit;font-weight:650;text-decoration:none;color:#fff;background:#293a55;border:1px solid #405473;border-radius:11px;padding:11px 15px;cursor:pointer;min-height:44px}button[aria-pressed="true"],button.primary{background:#4e46c6;border-color:#8178ed}button:disabled{opacity:.5}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #a5b4fc;outline-offset:3px}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}#status{white-space:pre-wrap;overflow-wrap:anywhere}h2{font-size:18px;margin:0 0 8px}.path{font-weight:650;overflow-wrap:anywhere}#list article{padding:16px}
 </style></head>
 <body><main><header><div><small>RECALL PRO · PAPER 1</small><h1>ChatGPT Inbox</h1></div><a href="recallpro-paper1-preview.html">← Library</a></header>
 <section id="signIn"><h2>Connect your private study account</h2><p>Use your existing ZIDD account. Your password goes only to its existing authentication service. Nothing from your current flashcard library is uploaded. Sign-in is remembered in this tab until the short session expires.</p><form id="login"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Password<input id="password" type="password" autocomplete="current-password" required></label><div class="actions"><button type="submit" id="loginButton" class="primary">Sign in</button></div></form></section>
-<section id="inbox" hidden><div class="row"><div><h2>Learning batches</h2><small>Choose a batch to review in your library.</small></div><button id="reload" type="button">Refresh</button></div><p id="account"></p><div id="list"></div><div class="actions"><button id="more" type="button" hidden>Load more</button><button id="logout" type="button">Sign out</button></div></section>
+<section id="inbox" hidden><div class="row"><div><h2>Learning batches</h2><small>Choose a batch to review in your library.</small></div><button id="reload" type="button">Refresh</button></div><p id="account"></p><div class="actions"><button id="pendingTab">Pending</button><button id="importedTab">Imported</button></div><div id="list"></div><div class="actions"><button id="more" type="button" hidden>Load more</button><button id="logout" type="button">Sign out</button></div></section>
 <p id="status" role="status" aria-live="polite"></p></main>
 <script>
 'use strict';
@@ -54,36 +54,97 @@ async function request(path,options={}){
  return body;
 }
 function signOut(message='Signed out of this inbox.'){
- forgetSession();offset=0;$('inbox').hidden=true;$('signIn').hidden=false;$('account').textContent='';$('list').replaceChildren();$('password').value='';tell(message);
+ forgetSession();records=[];tab='pending';offset=0;$('inbox').hidden=true;$('signIn').hidden=false;$('account').textContent='';$('list').replaceChildren();$('password').value='';tell(message);
 }
-async function load(reset){
+const libraryStore=['recallpro_v9_isolated_preview','snapshots'];
+const academicStore=['recallpro-paper1-academic-v1','state'];
+let records=[],tab='pending';
+function localSnapshot(config,hide){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open(config[0]);
+  let absent=false;
+  req.onupgradeneeded=()=>{absent=true;req.transaction.abort()};
+  req.onerror=()=>absent&&!hide?resolve(null):reject(req.error);
+  req.onsuccess=()=>{
+   const database=req.result,tx=database.transaction(config[1],hide?'readwrite':'readonly'),store=tx.objectStore(config[1]),read=store.get('current');
+   let value;
+   read.onsuccess=()=>{
+    value=read.result;
+    if(!hide)return;
+    const receipts=value?.data?.paper1AppliedBatches||value?.receipts||[];
+    const receipt=receipts.find(r=>r.id===hide.id&&(r.version??1)===hide.version);
+    if(!receipt){tx.abort();return}
+    receipt.hidden=true;value.revision++;store.put(value,'current');
+   };
+   tx.oncomplete=()=>{database.close();resolve(value)};
+   tx.onabort=()=>{database.close();reject(tx.error||Error('Could not update import history. Refresh and retry.'))};
+  };
+ });
+}
+function classify(row,history){
+ const version=row.payload.version??1;
+ return history.filter(r=>r.id===row.batch_id&&(r.version??1)>=version);
+}
+function render(){
+ const pending=records.filter(r=>!r.receipt),list=$('list');list.replaceChildren();
+ $('pendingTab').textContent='Pending ('+pending.length+')';
+ for(const id of ['pending','imported'])$(id+'Tab').setAttribute('aria-pressed',String(id===tab));
+ const visible=tab==='pending'?pending:records.filter(r=>r.receipt&&!r.receipt.hidden);
+ if(!visible.length)list.textContent=tab==='pending'?'No pending batches.':'No visible imports.';
+ for(const item of visible){
+  const article=document.createElement('article'),title=document.createElement('strong'),meta=document.createElement('p'),button=document.createElement('button');
+  title.textContent=item.name;
+  meta.textContent=item.count+' '+(item.academic?'topics':'cards')+' · v'+item.version+' · '+(item.receipt?'Imported '+new Date(item.receipt.at).toLocaleDateString():item.academic?'Academic batch':item.updates+' matching cards · '+(item.count-item.updates)+' potential additions');
+  button.textContent=item.receipt?'Hide record':'Review in Recall Pro';
+  button.onclick=async()=>{
+   button.disabled=true;
+   try{
+    if(item.receipt){
+     await localSnapshot(item.academic?academicStore:libraryStore,{id:item.id,version:item.version});item.receipt.hidden=true;render();return;
+    }
+    const [row]=await request('/rest/v1/recallpro_inbox?select=batch_id,payload&batch_id=eq.'+encodeURIComponent(item.id));
+    if(!row||(row.payload.version??1)!==item.version)throw Error('Batch changed. Refresh the inbox.');
+    if(sessionStorage.getItem(SLOT)&&!confirm('Replace the batch waiting in this tab?'))return;
+    sessionStorage.setItem(SLOT,JSON.stringify({...row.payload,batchId:row.batch_id}));location.href='recallpro-paper1-preview.html';
+   }catch(e){tell(e.message)}finally{button.disabled=false}
+  };
+  article.append(title,meta,button);list.append(article);
+ }
+}
+$('pendingTab').onclick=()=>{tab='pending';render()};
+$('importedTab').onclick=()=>{tab='imported';render()};
+async function load(){
  if(!token||busy)return;
- if(expiresAt<=Date.now()+15000){signOut('Session expired. Please sign in again.');return;}
- busy=true;$('reload').disabled=true;$('more').disabled=true;tell('Loading your private batches…');
+ busy=true;$('reload').disabled=true;tell('Loading your batches…');
+ const session=token;
  try{
-  if(reset){offset=0;$('list').replaceChildren();}
-  const rows=await request('/rest/v1/recallpro_inbox?select=batch_id,created_at,payload&order=created_at.desc,batch_id.asc&limit=25&offset='+offset);
-  if(!Array.isArray(rows))throw Error('Unexpected inbox response.');
-  if(reset&&!rows.length){const el=document.createElement('p');el.textContent='No batches yet. Ask ChatGPT to add your next learning batch to Recall Pro.';$('list').append(el);}
-  for(const row of rows){
-   const data=row.payload,article=document.createElement('article'),title=document.createElement('div'),meta=document.createElement('p'),button=document.createElement('button');
-   const academic=data?.schema==='paper1.academic.v1';
-   title.className='path';title.textContent=academic?'Paper 1 · Syllabus / PYQs':Array.isArray(data?.folderPath)?data.folderPath.join(' › '):'Unclassified batch';
-   meta.textContent=(academic?(Array.isArray(data.topics)?data.topics.length:0)+' topics':(Array.isArray(data?.cards)?data.cards.length:0)+' cards')+' · '+new Date(row.created_at).toLocaleDateString()+' · '+row.batch_id;
-   button.textContent='Review in Recall Pro';button.className='primary';button.type='button';
-   button.onclick=()=>{try{
-      if(academic){
-       if(!Array.isArray(data.topics)||!data.topics.length||data.topics.length>100)throw Error('Invalid academic batch. Ask ChatGPT for a corrected batch.');
-      }else if(!data||data.schema!==2||!Array.isArray(data.cards)||!data.cards.length||data.cards.length>100||!Array.isArray(data.folderPath))throw Error('Invalid batch. Ask ChatGPT for a corrected batch.');
-      if(sessionStorage.getItem(SLOT)&&!confirm('Replace the unimported batch currently waiting on this tab?'))return;
-      sessionStorage.setItem(SLOT,JSON.stringify({...data,batchId:row.batch_id}));
-      location.href='recallpro-paper1-preview.html';
-     }catch(e){tell(e.message)}};
-   article.append(title,meta,button);$('list').append(article);
+  const [library,academic]=await Promise.all([localSnapshot(libraryStore),localSnapshot(academicStore)]);
+  const cards=library?.data?.cards||[],history=library?.data?.paper1AppliedBatches||[],topics=academic?.receipts||[],items=[];
+  const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[‘’]/g,"'").replace(/\s+/g,' ').trim();
+  const folders=library?.data?.folders||[],byFolder=new Map(folders.map(f=>[f.id,f]));
+  function root(id){let f=byFolder.get(id);while(f?.parentId)f=byFolder.get(f.parentId);return f?.id;}
+  function matchCount(data,entries){
+   const targetRoot=data.targetFolderId?root(data.targetFolderId):folders.find(f=>!f.parentId&&norm(f.name)===norm(data.folderPath?.[0]))?.id;
+   return entries.filter(c=>cards.some(x=>x.id===c.id||(targetRoot&&root(x.folderId)===targetRoot&&x.subjectType===data.subjectType&&norm(x.front)===norm(c.word)))).length;
   }
-  offset+=rows.length;$('more').hidden=rows.length<25;tell('');
- }catch(e){tell(e.message)}
- finally{busy=false;$('reload').disabled=false;$('more').disabled=false}
+  for(let offset=0;;offset+=25){
+   const rows=await request('/rest/v1/recallpro_inbox?select=batch_id,created_at,payload&order=created_at.desc,batch_id.asc&limit=25&offset='+offset);
+   if(token!==session)return;
+   for(const row of rows){
+    const data=row.payload,isAcademic=data.schema==='paper1.academic.v1',version=data.version??1,entries=(isAcademic?data.topics:data.cards)||[];
+    const receipts=isAcademic?topics:history;
+    const matches=classify(row,receipts);
+    const receipt=matches.find(r=>(r.version??1)===version);
+    if(matches.length&&!receipt)continue;
+    items.push({id:row.batch_id,version,name:data.batchName||row.batch_id,count:entries.length,academic:isAcademic,receipt,updates:isAcademic?0:matchCount(data,entries)});
+   }
+   if(rows.length<25)break;
+  }
+  for(const [receipts,isAcademic] of [[history,false],[topics,true]])for(const r of receipts){
+   if(items.some(i=>i.id===r.id&&i.academic===isAcademic)&&!items.some(i=>i.id===r.id&&i.version===(r.version??1)&&i.academic===isAcademic))items.push({id:r.id,version:r.version??1,name:r.name||r.id,count:r.cardCount??Object.values(r.counts||{}).reduce((a,b)=>a+Number(b),0),receipt:r,academic:isAcademic});
+  }
+  if(session===token){records=items;render();tell('')}
+ }catch(e){tell(e.message)}finally{busy=false;$('reload').disabled=false}
 }
 $('login').addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;busy=true;$('loginButton').disabled=true;tell('Connecting…');

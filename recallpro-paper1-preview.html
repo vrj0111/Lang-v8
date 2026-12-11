@@ -537,8 +537,8 @@
                     <div class="glass-capsule max-w-2xl w-full space-y-2.5 text-left">
                       <p id="richWord" class="text-xl sm:text-2xl font-extrabold text-center text-main"></p><div id="richMainImage"></div><div id="cardBackText" class="text-base sm:text-xl font-extrabold text-main leading-snug break-words text-center"></div>
                       <div id="cardBackTrickPill" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-extrabold text-center"></div>
-                      <div id="cardCustomFieldsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"></div>
-                      <div id="richExtras" class="space-y-2"></div>
+                      <div id="richExample"></div>
+                      <div id="richExtras" class="space-y-2"></div><div id="cardCustomFieldsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"></div>
                     </div>
                   </div>
 
@@ -2214,7 +2214,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
         document.getElementById('backBgImgLayer').classList.add('hidden');
         document.getElementById('cardFrontText').textContent = 'No cards match your active filter.';
         document.getElementById('cardBackText').textContent = 'Clear your filter above or add a new card!';
-        for (const id of ['richWord','richMainImage','richExtras','cardCustomFieldsGrid','cardTagsFront','repeatBack']) document.getElementById(id).replaceChildren();
+        for (const id of ['richWord','richMainImage','richExtras','richExample','cardCustomFieldsGrid','cardTagsFront','repeatBack']) document.getElementById(id).replaceChildren();
         document.getElementById('cardBackTrickPill').classList.add('hidden');
         document.getElementById('cardProgressCounter').textContent = '0 / 0';
         return;
@@ -2302,7 +2302,8 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       }
 
       const customBoxes = [];
-      ['f1', 'f2', 'f3', 'f4'].forEach(k => {
+      const example=document.getElementById('richExample');example.replaceChildren();
+      ( ['idiom','vocab','phrasal','ows'].includes(sType)?['f4','f1','f2','f3']:['f1','f2','f3','f4']).forEach(k => {
         if (k === 'f3' && schema.hideF3) return;
         if(sType==='vocab' && (k==='f2'&&card.synonyms?.length||k==='f3'&&card.antonyms?.length)){
           const relations=k==='f2'?card.synonyms:card.antonyms;
@@ -2312,10 +2313,11 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
         if (val) {
           const fMeta = schema[k];
           const hlTarget = (k === 'f4' || k === 'f2') ? card.front : '';
-          customBoxes.push(`<div class="px-3 py-1.5 rounded-xl border text-xs font-bold ${fMeta.cls}">
+          const box=`<div class="px-3 py-1.5 rounded-xl border text-xs font-bold ${fMeta.cls}">
             <span class="opacity-85 font-extrabold mr-1">${fMeta.badge}:</span>
             <div>${formatNotePoints(val, hlTarget)}</div>
-          </div>`);
+          </div>`;
+          if(k==='f4'&&['idiom','vocab','phrasal','ows'].includes(sType))example.innerHTML=box;else customBoxes.push(box);
         }
       });
       document.getElementById('cardCustomFieldsGrid').innerHTML = customBoxes.join('');
@@ -2323,11 +2325,6 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       const picture=document.getElementById('richMainImage');picture.replaceChildren();
       if(card.image&&!reverseCardDir){const im=document.createElement('img');im.src=card.image;im.alt=card.imageAlt||card.front;im.className='rich-image';im.onclick=e=>{e.stopPropagation();enlargePicture(im.src,im.alt)};picture.append(im);}
       const extra=document.getElementById('richExtras');extra.replaceChildren();
-      for (const image of card.extraImages || []) {
-        const img = document.createElement('img'); img.src=image.data; img.alt=image.alt || card.front;
-        img.className='rich-image';img.onclick=e=>{e.stopPropagation();enlargePicture(img.src,img.alt)};
-        extra.append(img);
-      }
       for(const [field,label] of [['confusionPairs',"Don't confuse with"],['similarIdioms','Similar idioms'],['synonyms','Synonyms'],['antonyms','Antonyms']]){
         if(!Array.isArray(card[field])||!card[field].length)continue;
 
@@ -2339,6 +2336,11 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
         const section=document.createElement('div');section.className='rich-detail';
         section.innerHTML='<strong>Revision notes</strong>'+formatNotePoints(card.revisionNotes);
         extra.append(section);
+      }
+      for (const image of card.extraImages || []) {
+        const img = document.createElement('img'); img.src=image.data; img.alt=image.alt || card.front;
+        img.className='rich-image';img.onclick=e=>{e.stopPropagation();enlargePicture(img.src,img.alt)};
+        extra.append(img);
       }
       for(const [label,value] of [['Exam information',card.examInfo],['PYQ',card.pyq?.join('\n')]]){
         if(value){const section=document.createElement('div');section.className='rich-detail';section.style.whiteSpace='pre-wrap';section.textContent=label+' · '+value;extra.append(section);}
@@ -3575,7 +3577,9 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     if (!Object.prototype.hasOwnProperty.call(SUBJECT_SCHEMAS, packet.subjectType)) throw Error('Unknown language card type.');
     if (packet.schema !== 2 || !Array.isArray(packet.cards) || !packet.cards.length || packet.cards.length > 100) throw Error('Expected 1–100 schema 2 cards.');
     const receipts = Array.isArray(data.paper1AppliedBatches) ? data.paper1AppliedBatches : [];
-    if (receipts.some(r => r.id === packet.batchId)) throw Error('This batch was already added. A correction needs a new batch ID.');
+    const version=packet.version??1;
+    if(!Number.isSafeInteger(version)||version<1)throw Error('Batch version must be a positive integer.');
+    if(receipts.some(r=>r.id===packet.batchId&&(r.version??1)>=version))throw Error('This version or a later version was already imported.');
     const folders = data.folders.slice();
     let parentId = null;
     const created = [];
@@ -3622,7 +3626,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       if(sameTitle.length>scoped.length)warnings.push(card.word+': same title exists in another category or root. Check the selected folder.');
     }
     const {out, counts, changes} = buildBatch(input, packet, target.id);
-    out.paper1AppliedBatches = [...receipts, {id:packet.batchId, at:new Date().toISOString(), folderId:target.id, counts}];
+    out.paper1AppliedBatches = [...receipts, {id:packet.batchId, version,name:typeof packet.batchName==='string'?packet.batchName:packet.batchId,cardCount:packet.cards.length, at:new Date().toISOString(), folderId:target.id, counts}];
     validateLibrary(out);
     const path=[];let f=target;
     while(f){path.unshift(f.name);f=f.parentId?folders.find(x=>x.id===f.parentId):null;}
@@ -3652,17 +3656,16 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
         typeof ref.credit !== 'string' || !ref.credit.trim() || ref.credit.length > 500 ||
         typeof ref.alt !== 'string' || ref.alt.length > 500) throw Error('Incomplete image reference or attribution.');
     const url = new URL(ref.url), source = new URL(ref.source);
-    // The batch producer may also supply its own licensed artwork at an immutable repository URL.
-    if(url.origin==='https://raw.githubusercontent.com' &&
-       /^\/vrj0111\/Lang-v8\/[0-9a-f]{40}\/[^?#]+$/i.test(url.pathname) &&
-       !url.username&&!url.password&&source.protocol==='https:'&&typeof ref.license==='string'&&ref.license.trim()){
+    if(url.protocol==='https:' && !url.username && !url.password && !url.port &&
+       source.protocol==='https:' && !source.username && !source.password &&
+       typeof ref.license==='string' && ref.license.trim() && ref.license.length<=500){
       return {url:url.href,source:source.href,credit:ref.credit+' | '+ref.license,alt:ref.alt};
     }
     if (url.protocol !== 'https:' || url.hostname !== 'upload.wikimedia.org' ||
         url.port || url.username || url.password || !url.pathname.startsWith('/wikipedia/commons/') ||
         source.protocol !== 'https:' || source.hostname !== 'commons.wikimedia.org' ||
         source.port || source.username || source.password || !source.pathname.startsWith('/wiki/File:'))
-      throw Error('Use an attributed Commons image or a licensed image pinned to a commit in Lang-v8.');
+      throw Error('Supply a direct HTTPS image URL with source, credit, alt text and reuse license.');
     return {url:url.href,source:source.href,credit:ref.credit,alt:ref.alt};
   }
   async function downloadReference(ref) {
