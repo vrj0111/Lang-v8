@@ -35,3 +35,11 @@ Maximum 100 topics per batch, 150 questions per topic; cloud inbox payload is li
 
 ## Next steps
 Verify live preview and a real audited academic batch in the authenticated inbox; verify reload and device persistence. Add backup restore and safe correction workflow before relying on this as the sole copy of academic records. Current export is a full local backup file, restore UI is not implemented. Cross-device academic status synchronization and graphical revision calendar remain pending. Study content should be populated from verified subject projects.
+
+## Producing rich flashcard batches
+
+Deliver a schema 2 packet through the existing private inbox with a fresh batchId, the correct subjectType and folderPath, and rich set to true. Reuse each card's stable id. Send word, full meaning, trick and example as strings. Send confusionPairs, similarIdioms, synonyms and antonyms as arrays of objects with word and meaning. Use an empty confusionPairs array when no useful distinction applies. Optional examInfo and revisionNotes are strings. pyq, references, imageCredits and tags are string arrays.
+
+For illustrations use illustration with data (a complete raster image data URL) and alt. For larger batches use imageReference with url, source, credit and alt. Supply attributed Wikimedia Commons raster files, or original/licensed artwork hosted at a raw.githubusercontent.com/vrj0111/Lang-v8 URL pinned to a full commit SHA with an explicit license string. Confirm reuse rights before publishing artwork. URLs must return the image with CORS access. Preview stores original bytes up to 3 MiB per external file, with up to 25 downloads. The existing inbox has a 512 KiB payload limit. Chat display links and temporary attachment URLs are unsuitable as durable image references.
+
+For deliberate corrections set the individual card's replace array to meaning, illustration, or both (as string elements). Otherwise existing definitions are enriched and additional pictures are retained. Preview checks the resulting cards and blocks incomplete batches marked rich. Saving an approved batch writes the previous library to the existing recovery slot in the same database transaction.
