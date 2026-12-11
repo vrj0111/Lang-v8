@@ -209,7 +209,7 @@
 #p1Summary,#p1Message{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55}
 </style>
 <div id="p1Toolbar"><strong>Paper 1 · English &amp; Marathi</strong><button class="p1Primary" id="p1Library" type="button">Library</button><button id="p1Academic" type="button">Syllabus &amp; PYQs</button><button id="p1Cloud" type="button">ChatGPT Inbox</button><button id="p1Open" type="button">Import batch</button></div>
-<dialog id="p1Dialog"><h2 style="font-size:22px;font-weight:800;margin:0 0 6px">Add learning batch</h2><p style="font-size:13px;margin-bottom:14px;color:var(--text-sub)">Review the folder and changes before saving. Existing card progress stays intact.</p><label for="p1Json" style="display:block;font-weight:700;font-size:13px">Batch JSON</label><textarea id="p1Json" placeholder="Paste a Paper 1 batch from ChatGPT"></textarea><label for="p1Target" style="display:block;font-size:13px;margin:10px 0 4px;font-weight:700">Destination folder</label><select id="p1Target" style="width:100%;min-height:44px;background:var(--bg-sub);color:var(--text-main);border:1px solid var(--border-col);border-radius:12px;padding:8px"><option value="">Use the batch’s folder path</option></select><p style="font-size:12px;color:var(--text-sub);margin-top:5px">Choose an existing folder if the supplied path differs from your saved library.</p><label for="p1File" style="display:block;font-size:13px;margin:10px 0 4px">Or choose a batch file</label><input id="p1File" type="file" accept=".json,application/json"><div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0"><button id="p1Preview" type="button">Preview</button><button class="p1Primary" id="p1Apply" type="button" disabled>Save to Recall Pro</button><button id="p1Close" type="button">Close</button></div><p id="p1Summary" aria-live="polite"></p><p id="p1Message" role="status" style="margin-top:8px"></p></dialog>
+<dialog id="p1Dialog"><h2 style="font-size:22px;font-weight:800;margin:0 0 6px">Add learning batch</h2><p style="font-size:13px;margin-bottom:14px;color:var(--text-sub)">Review the folder and changes before saving. Existing card progress stays intact.</p><details id="p1Input"><summary>Batch JSON</summary><label for="p1Json" style="display:block;font-weight:700;font-size:13px">Batch JSON</label><textarea id="p1Json" placeholder="Paste a Paper 1 batch from ChatGPT"></textarea></details><label for="p1Target" style="display:block;font-size:13px;margin:10px 0 4px;font-weight:700">Destination folder</label><select id="p1Target" style="width:100%;min-height:44px;background:var(--bg-sub);color:var(--text-main);border:1px solid var(--border-col);border-radius:12px;padding:8px"><option value="">Use the batch’s folder path</option></select><p style="font-size:12px;color:var(--text-sub);margin-top:5px">Choose an existing folder if the supplied path differs from your saved library.</p><label for="p1File" style="display:block;font-size:13px;margin:10px 0 4px">Or choose a batch file</label><input id="p1File" type="file" accept=".json,application/json"><div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0"><button id="p1Preview" type="button">Preview</button><button class="p1Primary" id="p1Apply" type="button" disabled>Save to Recall Pro</button><button id="p1Close" type="button">Close</button></div><p id="p1Summary" aria-live="polite"></p><div id="p1Cards"></div><p id="p1Message" role="status" style="margin-top:8px"></p></dialog>
 
 <style>
 #p1LibraryDialog{width:min(1040px,96vw);max-width:96vw;max-height:93dvh;overflow:auto;padding:0;border:1px solid var(--border-col);border-radius:24px;background:var(--bg-panel);color:var(--text-main);box-shadow:0 20px 80px #0005}
@@ -536,8 +536,9 @@
                   <div id="richScroll" class="px-1">
                     <div class="glass-capsule max-w-2xl w-full space-y-2.5 text-left">
                       <p id="richWord" class="text-xl sm:text-2xl font-extrabold text-center text-main"></p><div id="richMainImage"></div><div id="cardBackText" class="text-base sm:text-xl font-extrabold text-main leading-snug break-words text-center"></div>
+                      <div id="cardBackTrickPill" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-extrabold text-center"></div>
                       <div id="cardCustomFieldsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1"></div>
-                      <div id="richExtras" class="space-y-2"></div><div id="cardBackTrickPill" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-extrabold text-center"></div>
+                      <div id="richExtras" class="space-y-2"></div>
                     </div>
                   </div>
 
@@ -1131,8 +1132,9 @@ function buildBatch(data,batch,target){
  if(!batch||batch.schema!==2||!Array.isArray(batch.cards)||!batch.cards.length||batch.cards.length>10000)throw Error('Expected schema 2 cards (1–10,000)');
  const out=JSON.parse(JSON.stringify(data)), byId=new Map(out.cards.map(c=>[c.id,c])), seen=new Set(), counts={added:0,updated:0,unchanged:0};
 
- const string=(x,n=5000)=>{if(typeof x!=='string'||x.length>n)throw Error('Invalid text field');return x.trim()};
- const image=x=>{if(!x||typeof x.data!=='string'||x.data.length>2800000||!/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(x.data))throw Error('Invalid embedded image');return {data:x.data,alt:string(x.alt||'',500)}};
+ const changes=[];
+ const string=(x,n=50000)=>{if(typeof x!=='string'||x.length>n)throw Error('Invalid text field');return x.trim()};
+ const image=x=>{if(!x||typeof x.data!=='string'||x.data.length>4194350||!/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(x.data))throw Error('Invalid embedded image');return {data:x.data,alt:string(x.alt||'',500)}};
  const rel=x=>{if(!Array.isArray(x)||x.length>40)throw Error('Invalid relationship list');return x.map(y=>{const v={word:string(y.word,250),meaning:string(y.meaning)};if(!v.word||!v.meaning)throw Error('Empty relationship');if(y.illustration)v.illustration=image(y.illustration);return v})};
  const folder=out.folders.find(f=>f.id===target);if(!folder)throw Error('Choose a target folder');
  const index=new Map(out.cards.map(c=>[deckKey(out,c),c]));
@@ -1143,15 +1145,28 @@ function buildBatch(data,batch,target){
   if(sameId && titleKey(sameId.front)!==titleKey(word))throw Error('Card ID already belongs to another title');
   const c={id:sameId?crypto.randomUUID():row.id,folderId:target,subjectType:folder.subjectType||'vocab',box:1,nextReview:0,status:'new',starred:false,mistakeCount:0,tags:[],image:null,imageSide:'back',imgFit:'contain',f1:'',f2:'',f3:'',f4:'',hint:''};
   c.front=word;c.back=meaning;
-  for(const [from,to] of [['marathi','f1'],['example','f4'],['trick','hint'],['pos','pos'],['source','source'],['pronunciation','pronunciation'],['revisionNotes','revisionNotes']])if(Object.prototype.hasOwnProperty.call(row,from))c[to]=string(row[from]);
+  for(const [from,to] of [['marathi','f1'],['example','f4'],['trick','hint'],['pos','pos'],['source','source'],['pronunciation','pronunciation'],['revisionNotes','revisionNotes'],['examInfo','examInfo']])if(Object.prototype.hasOwnProperty.call(row,from))c[to]=string(row[from]);
   if(row.illustration){const img=image(row.illustration);c.image=img.data;c.imageAlt=img.alt;c.imageSide='back';}
   for(const field of ['synonyms','antonyms','confusionPairs','similarIdioms'])if(Object.prototype.hasOwnProperty.call(row,field)){c[field]=rel(row[field]);if(c.subjectType==='vocab'&&['synonyms','antonyms'].includes(field))c[field==='synonyms'?'f2':'f3']=c[field].map(v=>v.word+' — '+v.meaning).join('\n');}
   for(const field of ['tags','references','pyq','imageCredits'])if(Object.prototype.hasOwnProperty.call(row,field)){if(!Array.isArray(row[field])||row[field].length>250)throw Error('Invalid '+field);c[field]=[...new Set([...(Array.isArray(c[field])?c[field]:[]),...row[field].map(v=>string(v))])];}
+  const prior=index.get(deckKey(out,c)), replaced=[];
+  const replace=row.replace??[];
+  if(!Array.isArray(replace)||replace.some(k=>!['meaning','illustration'].includes(k)))throw Error('Invalid replacement fields for '+word);
+  if(replace.includes('illustration')&&!c.image)throw Error('Missing replacement image for '+word);
+  if(prior && replace.includes('meaning') && prior.back!==c.back){
+    prior.back=c.back;replaced.push('meaning');
+  }
+  if(prior && replace.includes('illustration') && prior.image && prior.image!==c.image){
+    Object.assign(prior,{image:c.image,imageAlt:c.imageAlt,imageSide:'back',imgFit:'contain'});
+    replaced.push('illustration');
+  }
   const result=addOrMerge(out,c,index);
+  if(replaced.length)result.action='updated';
+  changes.push({card:result.card,action:result.action,replaced});
   counts[result.action]++;
   byId.set(result.card.id,result.card);
  }
- return {out,counts};
+ return {out,counts,changes};
 }
     const DAY_MS = 86400000;
     const BOX_DAYS = { 1: 0, 2: 1, 3: 3, 4: 7, 5: 14 };
@@ -1461,7 +1476,7 @@ function buildBatch(data,batch,target){
 
     function mergeDetails(card, incoming) {
       let changed = false;
-      for (const field of ['back','f1','f2','f3','f4','hint','revisionNotes','source','pos','pronunciation','aiExplanation','lastWrongText','marathi','synTrap']) {
+      for (const field of ['back','f1','f2','f3','f4','hint','revisionNotes','examInfo','source','pos','pronunciation','aiExplanation','lastWrongText','marathi','synTrap']) {
         if (!incoming[field] || typeof incoming[field] !== 'string') continue;
         const existing = card[field] || '';
         const keys = new Set(existing.split(/\r?\n/).map(titleKey));
@@ -2289,6 +2304,10 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       const customBoxes = [];
       ['f1', 'f2', 'f3', 'f4'].forEach(k => {
         if (k === 'f3' && schema.hideF3) return;
+        if(sType==='vocab' && (k==='f2'&&card.synonyms?.length||k==='f3'&&card.antonyms?.length)){
+          const relations=k==='f2'?card.synonyms:card.antonyms;
+          if(card[k]===relations.map(v=>v.word+' — '+v.meaning).join('\n'))return;
+        }
         const val = (card[k] || '').trim();
         if (val) {
           const fMeta = schema[k];
@@ -2309,22 +2328,29 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
         img.className='rich-image';img.onclick=e=>{e.stopPropagation();enlargePicture(img.src,img.alt)};
         extra.append(img);
       }
+      for(const [field,label] of [['confusionPairs',"Don't confuse with"],['similarIdioms','Similar idioms'],['synonyms','Synonyms'],['antonyms','Antonyms']]){
+        if(!Array.isArray(card[field])||!card[field].length)continue;
+
+        const section=document.createElement('div');section.className='rich-detail';const title=document.createElement('strong');title.textContent=label;section.append(title);
+        for(const v of card[field]){const p=document.createElement('p');p.textContent=comparisonLine(v);section.append(p);if(v.illustration?.data){const im=document.createElement('img');im.src=v.illustration.data;im.alt=v.illustration.alt||v.word;im.className='rich-image';im.style.maxHeight='140px';im.onclick=e=>{e.stopPropagation();enlargePicture(im.src,im.alt)};section.append(im);}}
+        extra.append(section);
+      }
       if(card.revisionNotes){
         const section=document.createElement('div');section.className='rich-detail';
         section.innerHTML='<strong>Revision notes</strong>'+formatNotePoints(card.revisionNotes);
         extra.append(section);
       }
-      for(const [field,label] of [['similarIdioms','Similar idioms'],['synonyms','Synonyms'],['antonyms','Antonyms'],['confusionPairs',"Don't confuse with"]]){
-        if(!Array.isArray(card[field])||!card[field].length)continue;
-        if(sType==='vocab'&&field!=='confusionPairs'&&!card[field].some(v=>v.illustration))continue;
-        const section=document.createElement('div');section.className='rich-detail';const title=document.createElement('strong');title.textContent=label;section.append(title);
-        for(const v of card[field]){const p=document.createElement('p');p.textContent=comparisonLine(v);section.append(p);if(v.illustration?.data){const im=document.createElement('img');im.src=v.illustration.data;im.alt=v.illustration.alt||v.word;im.className='rich-image';im.style.maxHeight='140px';im.onclick=e=>{e.stopPropagation();enlargePicture(im.src,im.alt)};section.append(im);}}
-        extra.append(section);
+      for(const [label,value] of [['Exam information',card.examInfo],['PYQ',card.pyq?.join('\n')]]){
+        if(value){const section=document.createElement('div');section.className='rich-detail';section.style.whiteSpace='pre-wrap';section.textContent=label+' · '+value;extra.append(section);}
       }
+      const attribution=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent='Sources and attribution';attribution.append(summary);
+      attribution.onclick=e=>e.stopPropagation();
       const refs=Array.isArray(card.references)?card.references.filter(v=>typeof v==='string'):[];
       const isImageCredit=v=>/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/i.test(v);
       const credits=[...new Set([...(Array.isArray(card.imageCredits)?card.imageCredits.filter(v=>typeof v==='string'):[]),...refs.filter(isImageCredit)])];
-      for(const [label,value] of [['Source',card.source],['References',refs.filter(v=>!isImageCredit(v)).join('\n')],['Image credit',credits.join('\n')]])if(value){const div=document.createElement('div');div.className='rich-detail';div.textContent=label+': '+value;extra.append(div);}
+      for(const [label,value] of [['Source',card.source],['References',refs.filter(v=>!isImageCredit(v)).join('\n')],['Image credit',credits.join('\n')]])if(value){const div=document.createElement('div');div.className='rich-detail';div.textContent=label+': '+value;attribution.append(div);}
+      if(attribution.children.length>1)extra.append(attribution);
 
 
       const backTrickEl = document.getElementById('cardBackTrickPill');
@@ -3574,11 +3600,19 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     if (target.subjectType !== packet.subjectType) throw Error('Target folder type does not match this batch. Choose the exact existing folder/type.');
     const input = { ...data, folders };
     const existing = new Map(data.cards.map(c => [c.id, c]));
+    const rowIds=new Set();
     for (const card of packet.cards) {
+      if(rowIds.has(card?.id))throw Error('Duplicate ID conflict within batch: '+card.id);
+      rowIds.add(card?.id);
       const old = existing.get(card?.id);
       if (old && (titleKey(old.front) !== titleKey(card.word) || deckKey(input, old) !== deckKey(input, { folderId: target.id, subjectType: packet.subjectType, front: card.word }))) throw Error('Card ID conflicts with an existing card: ' + card.id);
     }
-    const warnings=[];
+    const warnings=[],titles=new Set();
+    for(const card of packet.cards){
+      const key=titleKey(card.word);
+      if(titles.has(key))throw Error('Duplicate conflict within batch: '+card.word);
+      titles.add(key);
+    }
     // Existing identical titles can be deliberate across categories/languages. Never silently delete or merge an ambiguous target.
     for(const card of packet.cards){
       const key=deckKey(input,{folderId:target.id,subjectType:packet.subjectType,front:card.word});
@@ -3587,12 +3621,12 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       if(scoped.length>1)throw Error('Multiple matching cards for '+card.word+' in this language/category. Compare copies in the library before importing.');
       if(sameTitle.length>scoped.length)warnings.push(card.word+': same title exists in another category or root. Check the selected folder.');
     }
-    const {out, counts} = buildBatch(input, packet, target.id);
+    const {out, counts, changes} = buildBatch(input, packet, target.id);
     out.paper1AppliedBatches = [...receipts, {id:packet.batchId, at:new Date().toISOString(), folderId:target.id, counts}];
     validateLibrary(out);
     const path=[];let f=target;
     while(f){path.unshift(f.name);f=f.parentId?folders.find(x=>x.id===f.parentId):null;}
-    return {out, counts, target, created, warnings, path};
+    return {out, counts, changes, target, created, warnings, path};
   }
   function open() {
     if (!db || $('storageGate')) { alert('Library is still opening.'); return; }
@@ -3602,12 +3636,14 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     $('p1Apply').disabled = true;
     $('p1Message').textContent = '';
     $('p1Summary').textContent = '';
+    $('p1Cards').replaceChildren();
     const choice=$('p1Target');choice.replaceChildren(new Option('Use the batch’s folder path',''));
     for(const f of appData.folders){choice.add(new Option(getBreadcrumbPath(f.id).map(x=>x.name).join(' › ')+' · '+(f.subjectType||'vocab'),f.id));}
     choice.value='';
     $('p1Dialog').showModal();
     try {
       const raw = sessionStorage.getItem(SLOT);
+      $('p1Input').open=!raw;
       if (raw && JSON.parse(raw)?.schema === 2) { $('p1Json').value = raw; preview(); }
     } catch(e) { fail(e); }
   }
@@ -3616,11 +3652,17 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
         typeof ref.credit !== 'string' || !ref.credit.trim() || ref.credit.length > 500 ||
         typeof ref.alt !== 'string' || ref.alt.length > 500) throw Error('Incomplete image reference or attribution.');
     const url = new URL(ref.url), source = new URL(ref.source);
+    // The batch producer may also supply its own licensed artwork at an immutable repository URL.
+    if(url.origin==='https://raw.githubusercontent.com' &&
+       /^\/vrj0111\/Lang-v8\/[0-9a-f]{40}\/[^?#]+$/i.test(url.pathname) &&
+       !url.username&&!url.password&&source.protocol==='https:'&&typeof ref.license==='string'&&ref.license.trim()){
+      return {url:url.href,source:source.href,credit:ref.credit+' | '+ref.license,alt:ref.alt};
+    }
     if (url.protocol !== 'https:' || url.hostname !== 'upload.wikimedia.org' ||
         url.port || url.username || url.password || !url.pathname.startsWith('/wikipedia/commons/') ||
         source.protocol !== 'https:' || source.hostname !== 'commons.wikimedia.org' ||
         source.port || source.username || source.password || !source.pathname.startsWith('/wiki/File:'))
-      throw Error('Only attributed Wikimedia Commons images are supported in automatic download.');
+      throw Error('Use an attributed Commons image or a licensed image pinned to a commit in Lang-v8.');
     return {url:url.href,source:source.href,credit:ref.credit,alt:ref.alt};
   }
   async function downloadReference(ref) {
@@ -3656,22 +3698,21 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
         im.src=objectUrl;
       });
       if (!im.naturalWidth || !im.naturalHeight || im.naturalWidth*im.naturalHeight>25000000) throw Error('Invalid or oversized decoded image.');
-      // Resize new images only. Never modify an existing library image.
-      const scale=Math.min(1,900/Math.max(im.naturalWidth,im.naturalHeight));
-      const canvas=document.createElement('canvas');
-      canvas.width=Math.max(1,Math.round(im.naturalWidth*scale));
-      canvas.height=Math.max(1,Math.round(im.naturalHeight*scale));
-      const ctx=canvas.getContext('2d');
-      if (!ctx) throw Error('Image canvas unavailable.');
-      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
-      ctx.drawImage(im,0,0,canvas.width,canvas.height);
-      const data=canvas.toDataURL('image/jpeg',0.85);
-      if (!/^data:image\/jpeg;base64,/.test(data)||data.length>2800000) throw Error('Image encoding failed.');
+      const data=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(reader.error);
+        reader.readAsDataURL(blob);
+      });
       return {data,alt:ref.alt};
     } finally {clearTimeout(timer);if(objectUrl)URL.revokeObjectURL(objectUrl);}
   }
   async function resolveImages(packet, report) {
     if (!packet || packet.schema!==2 || !Array.isArray(packet.cards) || !packet.cards.length || packet.cards.length>100) throw Error('Expected 1–100 schema 2 cards.');
+    const allowed=new Set('id word meaning marathi example trick pos source pronunciation revisionNotes examInfo illustration imageReference synonyms antonyms confusionPairs similarIdioms tags references pyq imageCredits replace'.split(' '));
+    for(const row of packet.cards){
+      for(const field of Object.keys(row||{}))if(!allowed.has(field))throw Error('Unrecognized field '+field+' on '+(row.word||'card')+'. Map it before importing.');
+    }
     const requested=packet.cards.filter(card=>card?.imageReference);
     if(requested.length>25)throw Error('Use up to 25 internet images per batch.');
     // Validate every reference before starting any external request.
@@ -3687,6 +3728,16 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       card.imageCredits=[...new Set([...prior,ref.source+' | '+ref.credit])];
       delete card.imageReference;done++;
     }
+    for(const card of packet.cards){
+      const images=[card.illustration,...['confusionPairs','similarIdioms','synonyms','antonyms'].flatMap(k=>Array.isArray(card[k])?card[k].map(v=>v?.illustration):[])].filter(Boolean);
+      for(const img of images){
+        if(typeof img.data!=='string'||img.data.length>4194350||!/^data:image\/(png|jpeg|webp|gif);base64,/.test(img.data))throw Error('Invalid embedded image for '+card.word);
+        const picture=new Image();picture.src=img.data;
+        await picture.decode().catch(()=>{throw Error('Unreadable illustration for '+card.word)});
+        if(picture.naturalWidth*picture.naturalHeight>25000000)throw Error('Oversized illustration for '+card.word);
+        if(img===card.illustration)card.imageDimensions=[picture.naturalWidth,picture.naturalHeight];
+      }
+    }
     return done;
   }
   let previewBusy=false;
@@ -3696,6 +3747,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     $('p1Apply').disabled = true;
     $('p1Message').textContent = '';
     $('p1Summary').textContent = '';
+    $('p1Cards').replaceChildren();
     previewBusy=true;
     $('p1Preview').disabled=true;$('p1Close').disabled=true;$('p1Json').disabled=true;$('p1File').disabled=true;$('p1Target').disabled=true;
     try {
@@ -3708,14 +3760,32 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       if(dirty||pending||startRevision!==revision)throw Error('Library changed. Preview the batch again.');
       const result = prepare(appData, packet, $('p1Target').value);
       staged = { ...result, revision, packet };
-      $('p1Summary').textContent = result.path.join(' › ') + '\n' +
-        result.counts.added + ' new · ' + result.counts.updated + ' merged · ' + result.counts.unchanged + ' unchanged\n' +
-        (imageCount ? imageCount+' internet reference image(s) downloaded for the card backs.\n' : '') +
-        (result.created.length ? 'New folders: ' + result.created.join(', ') + '\n' : '') +
-        (result.warnings.length ? 'Check possible duplicates:\n'+result.warnings.join('\n')+'\n' : '') +
-        'Existing duplicate cards retain their current folder, images and review history. Existing cards are not deleted.';
+      let incomplete=0;
+      const rows=result.changes.map(({card,action,replaced},i)=>{
+        const incoming=packet.cards[i];
+        const missing=[['image',card.image],['meaning',card.back],['visual trick',card.hint],['example',card.f4],['confusion pairs',card.confusionPairs?.length || incoming.confusionPairs?.length===0]].filter(([,v])=>!v).map(([label])=>label);
+        if(missing.length)incomplete++;
+        const size=incoming.imageDimensions;
+        return card.front+(size?' · '+size.join('×')+' px'+(Math.min(...size)<480?' (low resolution)':''):'')+' · '+({added:'New',updated:'Update',unchanged:'Skip'})[action]+
+          (replaced.length?' · replace '+replaced.join(', '):'')+(missing.length?' · missing '+missing.join(', '):'');
+      });
+      $('p1Summary').textContent=[
+        result.path.join(' › '),packet.cards.length+' total · '+result.counts.added+' new · '+result.counts.updated+' updates · '+result.counts.unchanged+' skipped',
+        result.changes.filter(x=>x.card.image).length+' cards with images after import · 0 blocking duplicate conflicts',
+        incomplete?incomplete+' cards have missing study fields.':'',...result.warnings,...rows
+      ].join('\n');
+      for(const {card} of result.changes){
+        const panel=document.createElement('details'), title=document.createElement('summary');
+        title.textContent=card.front;panel.append(title);
+        if(card.image){const img=document.createElement('img');img.className='rich-image';img.src=card.image;img.alt=card.imageAlt||card.front;panel.append(img);}
+        const fields=[card.back,card.f1,card.hint,card.f4,card.f2,card.f3,...['confusionPairs','similarIdioms','synonyms','antonyms'].flatMap(k=>(card[k]||[]).map(comparisonLine)),card.examInfo,...(card.pyq||[]),card.revisionNotes];
+        const body=document.createElement('div');body.style.whiteSpace='pre-wrap';body.textContent=fields.filter(Boolean).join('\n');panel.append(body);
+        $('p1Cards').append(panel);
+      }
       $('p1Message').textContent='';
-      $('p1Apply').disabled = false;
+      if(packet.rich===true && incomplete){
+        staged=null;$('p1Message').textContent='Rich batch incomplete. Correct the listed fields and preview again.';
+      }else $('p1Apply').disabled=false;
     } catch(e) { fail(e); }
     finally{previewBusy=false;$('p1Preview').disabled=false;$('p1Close').disabled=false;$('p1Json').disabled=false;$('p1File').disabled=false;$('p1Target').disabled=false;}
   }
@@ -3725,8 +3795,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     $('p1Apply').disabled = true; $('p1Preview').disabled = true; $('p1Close').disabled = true; $('p1Json').disabled = true; $('p1File').disabled = true; $('p1Target').disabled = true;
     $('p1Message').textContent = 'Saving your batch…';
     try {
-      // Atomic write to existing database; no extra full-library recovery snapshot.
-      await persistLibrary(work.out, false);
+      await persistLibrary(work.out, true);
       appData = work.out;
       dirty = false;
       try { sessionStorage.removeItem(SLOT); } catch {}
@@ -3752,7 +3821,7 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
   $('p1Apply').addEventListener('click', apply);
   $('p1Close').addEventListener('click', () => { staged = null; $('p1Dialog').close(); });
   $('p1Dialog').addEventListener('cancel', e => { if ($('p1Close').disabled) e.preventDefault(); else staged = null; });
-  function invalidatePreview(){staged=null;$('p1Apply').disabled=true;$('p1Summary').textContent='';}
+  function invalidatePreview(){$('p1Cards').replaceChildren();staged=null;$('p1Apply').disabled=true;$('p1Summary').textContent='';}
   $('p1Json').addEventListener('input',invalidatePreview);
   $('p1Target').addEventListener('change',invalidatePreview);
   $('p1File').addEventListener('change', async e => {
