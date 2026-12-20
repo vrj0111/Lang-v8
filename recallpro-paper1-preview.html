@@ -195,7 +195,7 @@
   </header>
 
   <div style="padding:6px 14px;background:#713f12;color:#fff;font-size:12px">TEST PREVIEW — separate study database. Original app unchanged. Keep your external backup.</div>
-  <div id="storageStatus" role="status" aria-live="polite" style="padding:6px 14px;font-size:12px;overflow-wrap:anywhere">Opening isolated preview database…</div>
+  <div id="storageStatus" role="status" aria-live="polite" style="padding:6px 14px;font-size:12px;overflow-wrap:anywhere">Opening isolated preview database…</div><div id="storageActions" style="display:none" class="flex gap-2 flex-wrap px-3 pb-2"><button type="button" id="retryStorage" onclick="retryUnsavedChanges()" class="btn-soft rounded-lg px-3 py-2 text-xs font-bold">Retry save</button><button type="button" onclick="exportBackupJson()" class="btn-soft rounded-lg px-3 py-2 text-xs font-bold">Download current backup</button></div>
   
 <style>
 #p1Toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--border-col)}
@@ -1426,28 +1426,41 @@ function buildBatch(data,batch,target){
     }
     function persistLibrary(data,checkpoint=false){
       let snapshot; try{snapshot=structuredClone(validateLibrary(data));}catch(e){return Promise.reject(e);}
-      const job=queue.then(()=>new Promise((resolve,reject)=>{
+      const write=()=>new Promise((resolve,reject)=>{
         let tx; try{tx=db.transaction('snapshots','readwrite',{durability:'strict'});}catch(e){try{tx=db.transaction('snapshots','readwrite');}catch(err){reject(err);return;}}
-        const st=tx.objectStore('snapshots'), req=st.get('current'); let conflict=false, next=revision+1;
+        const st=tx.objectStore('snapshots'), req=st.get('current'); let conflict=false, failure=null, next=revision+1;
         req.onsuccess=()=>{
           const old=req.result;
           if((old?.revision||0)!==revision){conflict=true;tx.abort();return;}
-          if(checkpoint&&old)st.put(old,'recovery');
-          st.put({revision:next,savedAt:new Date().toISOString(),data:snapshot},'current');
+          try{
+            if(checkpoint&&old)st.put(old,'recovery');
+            st.put({revision:next,savedAt:new Date().toISOString(),data:snapshot},'current');
+          }catch(e){failure=e;tx.abort();}
         };
         tx.oncomplete=()=>{revision=next;resolve();};
-        tx.onabort=()=>reject(conflict?Error('Another tab saved newer data. Export your session before reloading.'):tx.error||Error('Save aborted'));
-      }));
+        tx.onabort=()=>reject(conflict?Error('Another tab saved newer data. Export your session before reloading.'):failure||tx.error||Error('Save aborted'));
+      });
+      const job=queue.then(async()=>{
+        try{await write();}catch(e){
+          if(e.name!=='UnknownError'&&e.name!=='InvalidStateError'&&!/internal error.*Indexed Database server/i.test(e.message||''))throw e;
+          // A failed transaction can leave Safari's database connection unusable. Reopen once, retaining the revision check.
+          db?.close();db=await openDurableDB();await write();
+        }
+      });
       queue=job.catch(()=>{});return job;
     }
     function storageStatus(message,error=false){
       const el=document.getElementById('storageStatus');el.textContent=message+(error ? '' : ' · Whole library: '+appData.cards.length+' cards');el.style.color=error?'#fb7185':'var(--text-main)';
+      document.getElementById('storageActions').style.display=error&&dirty?'flex':'none';
     }
+    let retryCheckpoint=false;
+    function retryUnsavedChanges(){if(dirty&&!pending)void saveToStorage(retryCheckpoint).catch(()=>{});}
     function saveToStorage(checkpoint=false){
+      retryCheckpoint=retryCheckpoint||checkpoint;
       const ticket=++saveTicket;dirty=true;pending++;storageStatus('Saving…');
-      const job=db?persistLibrary(appData,checkpoint):Promise.reject(Error('Storage not ready'));
-      job.then(()=>{if(ticket===saveTicket){dirty=false;storageStatus('✓ Saved locally');}},e=>{
-        if(ticket===saveTicket){dirty=true;storageStatus('⚠ NOT SAVED — export backup: '+e.message,true);}
+      const job=db?persistLibrary(appData,retryCheckpoint):Promise.reject(Error('Storage not ready'));
+      job.then(()=>{if(ticket===saveTicket){dirty=false;retryCheckpoint=false;storageStatus('✓ Saved locally');}},e=>{
+        if(ticket===saveTicket){dirty=true;storageStatus('⚠ NOT SAVED — '+(e.name&&e.name!=='Error'?e.name+': ':'')+(e.message||'Storage error')+'. Your current session is still open.',true);}
       }).finally(()=>pending--);
       return job;
     }
@@ -2712,11 +2725,23 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
 
     function toggleSelectCard(id, ch) { if (ch) selectedCardIds.add(id); else selectedCardIds.delete(id); renderDeckCardsTable(); }
     function toggleSelectAllCards(ch) { const cards = getFilteredCards(); if (ch) cards.forEach(c => selectedCardIds.add(c.id)); else selectedCardIds.clear(); renderDeckCardsTable(); }
-    function moveSelectedCardsToFolder() {
-      const targetFid = document.getElementById('bulkMoveTargetSelect').value; if (!targetFid) return;
-      const targetSub = detectSubjectTypeFromFolder(targetFid);
-      appData.cards.forEach(c => { if (selectedCardIds.has(c.id)) { c.folderId = targetFid; c.subjectType = targetSub; } });
-      selectedCardIds.clear(); document.getElementById('selectAllCardsCheck').checked = false; saveToStorage(); renderAll();
+    let movingCards=false;
+    async function moveSelectedCardsToFolder() {
+      if(movingCards)return;
+      const targetFid=document.getElementById('bulkMoveTargetSelect').value;
+      if(!targetFid||!selectedCardIds.size)return;
+      const targetSub=detectSubjectTypeFromFolder(targetFid);
+      movingCards=true;
+      const ids=new Set(selectedCardIds);
+      appData.cards.forEach(c=>{if(ids.has(c.id)){c.folderId=targetFid;c.subjectType=targetSub;}});
+      try{
+        await saveToStorage();
+        selectedCardIds.clear();document.getElementById('selectAllCardsCheck').checked=false;
+        renderAll();
+      }catch(e){
+        renderAll();
+        alert('Folder transfer is still in this session, but could not be saved. Use Retry save or download the current backup before closing the app. '+(e.message||e.name));
+      }finally{movingCards=false;}
     }
     function deleteSelectedCards() {
       if (!confirm(`Delete ${selectedCardIds.size} selected cards?`)) return;
@@ -3797,8 +3822,10 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
     const work = staged;
     $('p1Apply').disabled = true; $('p1Preview').disabled = true; $('p1Close').disabled = true; $('p1Json').disabled = true; $('p1File').disabled = true; $('p1Target').disabled = true;
     $('p1Message').textContent = 'Saving your batch…';
+    let committed=false;
     try {
       await persistLibrary(work.out, true);
+      committed=true;
       appData = work.out;
       dirty = false;
       try { sessionStorage.removeItem(SLOT); } catch {}
@@ -3809,8 +3836,13 @@ Return ONLY a valid JSON array (no markdown fences) where each object has:
       selectFolder(work.target.id);
       alert(mergeSummary(work.counts) + '\nBatch: ' + work.packet.batchId);
     } catch(e) {
-      fail(Error('Not saved. Existing library was not replaced. ' + (e.message || e.name || 'Storage error')));
-      $('p1Apply').disabled = false;
+      if(committed){
+        storageStatus('✓ ChatGPT batch saved');
+        alert('Batch saved. The display could not refresh: '+(e.message||e.name)+'. You can reopen the library.');
+      }else{
+        fail(Error('Not saved. Existing library was not replaced. ' + (e.name&&e.name!=='Error'?e.name+': ':'')+(e.message || 'Storage error')));
+        $('p1Apply').disabled = false;
+      }
     } finally {
       $('p1Preview').disabled = false; $('p1Close').disabled = false; $('p1Json').disabled = false; $('p1File').disabled = false; $('p1Target').disabled = false;
     }
