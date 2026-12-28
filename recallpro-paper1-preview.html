@@ -63,14 +63,10 @@
       transform: scale(0.98); opacity: 0.55; z-index: 0; pointer-events: none;
     }
 
-    /* HARDWARE ACCELERATED 60FPS FLIP */
+    /* Flashcard stage */
     .card-stage {
       position: relative; z-index: 2; width: 100%; height: 100%;
-      will-change: transform, opacity;
-      transition: transform 0.11s ease-out, opacity 0.11s ease-out;
-      transform: translateZ(0) scale(1);
     }
-    .card-stage.flip-fold { transform: perspective(1000px) rotateY(80deg) scale(.98); opacity:.5; }
     #flashcardTouchArea {touch-action:pan-y;height:clamp(28rem,65vh,50rem)}
     #cardBackFace .card-content-layer {gap:12px}
     #richScroll {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 3px 12px;touch-action:pan-y}
@@ -80,7 +76,6 @@
     .rich-image {display:block;max-height:240px;width:100%;object-fit:contain;border-radius:16px;cursor:zoom-in;background:rgba(100,116,139,.12)}
     .rich-detail {white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--border-col);border-radius:14px;padding:12px;font-size:14px;line-height:1.55;background:var(--bg-sub);color:var(--text-main)}
     .rich-detail strong {display:block;font-size:12px;margin-bottom:5px;color:#818cf8}
-    @media(prefers-reduced-motion:reduce){.card-stage{transition:none!important}}
     .card-face-box {
       position: relative; width: 100%; height: 100%;
       border-radius: 1.5rem; border: 1.5px solid var(--border-col);
@@ -2060,7 +2055,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
     function getDescendantFolderIds(fid) { let ids = [fid]; getChildFolders(fid).forEach(ch => { ids = ids.concat(getDescendantFolderIds(ch.id)); }); return ids; }
     function getRootSubjectFolderId(fid) { let c = getFolderById(fid); while (c && c.parentId) { const p = getFolderById(c.parentId); if (!p) break; c = p; } return c ? c.id : fid; }
     function getBreadcrumbPath(fid) { const p = []; let c = getFolderById(fid); while (c) { p.unshift(c); c = c.parentId ? getFolderById(c.parentId) : null; } return p; }
-    function getCardsForFolder(fid, inc = true) { if (!fid) return appData.cards; const ids = inc ? getDescendantFolderIds(fid) : [fid]; return appData.cards.filter(c => ids.includes(c.folderId)); }
+    function getCardsForFolder(fid, inc = true) { if (!fid) return appData.cards; const ids = new Set(inc ? getDescendantFolderIds(fid) : [fid]); return appData.cards.filter(c => ids.has(c.folderId)); }
 
     function toggleFolderCollapse(fid, ev) {
       if (ev) ev.stopPropagation();
@@ -2072,11 +2067,11 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
     }
 
     function getFilteredCards() {
+      if (searchQuery.trim()) return searchCards(searchQuery);
       let list = [...getCardsForFolder(activeFolderId, includeSubfolders)];
       if (dueOnly) list = list.filter(c => isCardDueToday(c));
       if (starredOnly) list = list.filter(c => c.starred);
       if (activeTagFilter) list = list.filter(c => Array.isArray(c.tags) && c.tags.includes(activeTagFilter));
-      if (searchQuery.trim()) return searchCards(searchQuery);
       return list;
     }
 
@@ -2208,9 +2203,81 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       updateYptUI();
     }
 
-    // ==================== 60FPS FLASHCARD RENDERER ====================
-    function renderActiveFlashcard() {
-      const cards = getFilteredCards();
+    // ==================== FLASHCARD RENDERER ====================
+    function renderFlashcardAnswer(card, schema, sType) {
+      document.getElementById('cardBackText').innerHTML=formatNotePoints(reverseCardDir?card.front:card.back);
+      const customBoxes = [];
+      const example=document.getElementById('richExample');example.replaceChildren();
+      ( ['idiom','vocab','phrasal','ows'].includes(sType)?['f4','f1','f2','f3']:['f1','f2','f3','f4']).forEach(k => {
+        if (k === 'f3' && schema.hideF3) return;
+        if(sType==='vocab' && (k==='f2'&&card.synonyms?.length||k==='f3'&&card.antonyms?.length)){
+          const relations=k==='f2'?card.synonyms:card.antonyms;
+          if(card[k]===relations.map(v=>v.word+' — '+v.meaning).join('\n'))return;
+        }
+        const val = (card[k] || '').trim();
+        if (val) {
+          const fMeta = schema[k];
+          const hlTarget = (k === 'f4' || k === 'f2') ? card.front : '';
+          const box=`<div class="px-3 py-1.5 rounded-xl border text-xs font-bold ${fMeta.cls}">
+            <span class="opacity-85 font-extrabold mr-1">${fMeta.badge}:</span>
+            <div>${formatNotePoints(val, hlTarget)}</div>
+          </div>`;
+          if(k==='f4'&&['idiom','vocab','phrasal','ows'].includes(sType))example.innerHTML=box;else customBoxes.push(box);
+        }
+      });
+      document.getElementById('cardCustomFieldsGrid').innerHTML = customBoxes.join('');
+      document.getElementById('richWord').textContent=reverseCardDir?'':card.front+[card.pos,card.pronunciation].filter(Boolean).map(x=>' · '+x).join('');
+      const picture=document.getElementById('richMainImage');picture.replaceChildren();
+      if(card.image&&!reverseCardDir){const im=document.createElement('img');im.decoding='async';im.src=card.image;im.alt=card.imageAlt||card.front;im.className='rich-image';im.onclick=e=>{e.stopPropagation();enlargePicture(im.src,im.alt)};picture.append(im);}
+      const extra=document.getElementById('richExtras');extra.replaceChildren();
+      for(const [field,label] of [['confusionPairs',"Don't confuse with"],['similarIdioms','Similar idioms'],['synonyms','Synonyms'],['antonyms','Antonyms']]){
+        if(!Array.isArray(card[field])||!card[field].length)continue;
+
+        const section=document.createElement('div');section.className='rich-detail';const title=document.createElement('strong');title.textContent=label;section.append(title);
+        for(const v of card[field]){const p=document.createElement('p');p.textContent=comparisonLine(v);section.append(p);if(v.illustration?.data){const im=document.createElement('img');im.decoding='async';im.loading='lazy';im.src=v.illustration.data;im.alt=v.illustration.alt||v.word;im.className='rich-image';im.style.maxHeight='140px';im.onclick=e=>{e.stopPropagation();enlargePicture(im.src,im.alt)};section.append(im);}}
+        extra.append(section);
+      }
+      if(card.revisionNotes){
+        const section=document.createElement('div');section.className='rich-detail';
+        section.innerHTML='<strong>Revision notes</strong>'+formatNotePoints(card.revisionNotes);
+        extra.append(section);
+      }
+      for (const image of card.extraImages || []) {
+        const img = document.createElement('img'); img.decoding='async';img.loading='lazy';img.src=image.data; img.alt=image.alt || card.front;
+        img.className='rich-image';img.onclick=e=>{e.stopPropagation();enlargePicture(img.src,img.alt)};
+        extra.append(img);
+      }
+      for(const [label,value] of [['Exam information',card.examInfo],['PYQ',card.pyq?.join('\n')]]){
+        if(value){const section=document.createElement('div');section.className='rich-detail';section.style.whiteSpace='pre-wrap';section.textContent=label+' · '+value;extra.append(section);}
+      }
+      const attribution=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent='Sources and attribution';attribution.append(summary);
+      attribution.onclick=e=>e.stopPropagation();
+      const refs=Array.isArray(card.references)?card.references.filter(v=>typeof v==='string'):[];
+      const isImageCredit=v=>/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/i.test(v);
+      const credits=[...new Set([...(Array.isArray(card.imageCredits)?card.imageCredits.filter(v=>typeof v==='string'):[]),...refs.filter(isImageCredit)])];
+      for(const [label,value] of [['Source',card.source],['References',refs.filter(v=>!isImageCredit(v)).join('\n')],['Image credit',credits.join('\n')]])if(value){const div=document.createElement('div');div.className='rich-detail';div.textContent=label+': '+value;attribution.append(div);}
+      if(attribution.children.length>1)extra.append(attribution);
+
+
+      const backTrickEl = document.getElementById('cardBackTrickPill');
+      if (card.hint) {
+        backTrickEl.innerHTML = '💡 Trick: ' + formatNotePoints(card.hint);
+        backTrickEl.classList.remove('hidden');
+      } else {
+        backTrickEl.classList.add('hidden');
+      }
+
+      answerRendered=true;
+    }
+
+    let renderedFlashcard=null, answerRendered=false;
+    function clearFlashcardAnswer(){
+      document.getElementById('richMainImage').replaceChildren();
+      document.getElementById('richExtras').replaceChildren();
+      answerRendered=false;
+    }
+    function renderActiveFlashcard(cards=getFilteredCards(), flipOnly=false) {
       const frontFace = document.getElementById('cardFrontFace');
       const backFace  = document.getElementById('cardBackFace');
       document.getElementById('flashcardAiBox').classList.add('hidden');
@@ -2221,6 +2288,8 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       backFace.classList.toggle('peek-active', isPeekActive);
 
       if (!cards.length) {
+        renderedFlashcard=null;answerRendered=false;
+        document.getElementById('frontBgImgLayer').style.backgroundImage='';
         frontFace.classList.remove('has-bg-image');
         backFace.classList.remove('has-bg-image');
         document.getElementById('frontBgImgLayer').classList.add('hidden');
@@ -2240,6 +2309,11 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       const sType = card.subjectType || detectSubjectTypeFromFolder(card.folderId);
       const schema = SUBJECT_SCHEMAS[sType] || SUBJECT_SCHEMAS.vocab;
 
+      if(flipOnly && renderedFlashcard===card){
+        if(isFlipped&&!answerRendered)renderFlashcardAnswer(card,schema,sType);
+        return;
+      }
+      renderedFlashcard=card;
       document.getElementById('cardFolderBadge').textContent = fFolder ? `${fFolder.icon || '📁'} ${fFolder.name}` : 'Folder';
       document.getElementById('cardTemplateTagFront').textContent = schema.name;
       document.getElementById('cardBackHeaderLabel').textContent = schema.headerLabel;
@@ -2284,7 +2358,7 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       if (hasFrontImg) {
         fLayer.style.backgroundImage = `url(${card.image})`; fLayer.style.backgroundSize = fitMode;
         fLayer.classList.remove('hidden'); fScrim.classList.remove('hidden');
-      } else { fLayer.classList.add('hidden'); fScrim.classList.add('hidden'); }
+      } else { fLayer.style.backgroundImage=''; fLayer.classList.add('hidden'); fScrim.classList.add('hidden'); }
 
       const bLayer = document.getElementById('backBgImgLayer'), bScrim = document.getElementById('backBgScrim');
       if (hasBackImg) {
@@ -2296,16 +2370,18 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       document.getElementById('btnPeekBack').classList.toggle('hidden', !hasBackImg);
 
       const frontRaw = reverseCardDir ? card.back : card.front;
-      const backRaw  = reverseCardDir ? card.front : card.back;
       document.getElementById('cardFrontText').innerHTML = formatWithClozeAndHighlight(frontRaw);
-      document.getElementById('cardBackText').innerHTML  = formatNotePoints(backRaw);
 
       // Related Base-Verb / Word-Family Cluster Pills
       const clusterEl = document.getElementById('relatedClusterBox');
       const baseToken = normalizeWordKey(card.front).split(' ')[0];
-      const siblings = baseToken.length >= 4
-        ? appData.cards.filter(x => x.id !== card.id && normalizeWordKey(x.front).startsWith(baseToken)).slice(0, 3)
-        : [];
+      const siblings=[];
+      if(baseToken.length>=4){
+        for(const x of appData.cards){
+          if(x.id!==card.id&&normalizeWordKey(x.front).startsWith(baseToken))siblings.push(x);
+          if(siblings.length===3)break;
+        }
+      }
       if (siblings.length > 0) {
         clusterEl.classList.remove('hidden');
         clusterEl.innerHTML = `<span class="text-[10px] text-sub font-bold">🔗 Related:</span>` +
@@ -2314,67 +2390,8 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
         clusterEl.classList.add('hidden');
       }
 
-      const customBoxes = [];
-      const example=document.getElementById('richExample');example.replaceChildren();
-      ( ['idiom','vocab','phrasal','ows'].includes(sType)?['f4','f1','f2','f3']:['f1','f2','f3','f4']).forEach(k => {
-        if (k === 'f3' && schema.hideF3) return;
-        if(sType==='vocab' && (k==='f2'&&card.synonyms?.length||k==='f3'&&card.antonyms?.length)){
-          const relations=k==='f2'?card.synonyms:card.antonyms;
-          if(card[k]===relations.map(v=>v.word+' — '+v.meaning).join('\n'))return;
-        }
-        const val = (card[k] || '').trim();
-        if (val) {
-          const fMeta = schema[k];
-          const hlTarget = (k === 'f4' || k === 'f2') ? card.front : '';
-          const box=`<div class="px-3 py-1.5 rounded-xl border text-xs font-bold ${fMeta.cls}">
-            <span class="opacity-85 font-extrabold mr-1">${fMeta.badge}:</span>
-            <div>${formatNotePoints(val, hlTarget)}</div>
-          </div>`;
-          if(k==='f4'&&['idiom','vocab','phrasal','ows'].includes(sType))example.innerHTML=box;else customBoxes.push(box);
-        }
-      });
-      document.getElementById('cardCustomFieldsGrid').innerHTML = customBoxes.join('');
-      document.getElementById('richWord').textContent=reverseCardDir?'':card.front+[card.pos,card.pronunciation].filter(Boolean).map(x=>' · '+x).join('');
-      const picture=document.getElementById('richMainImage');picture.replaceChildren();
-      if(card.image&&!reverseCardDir){const im=document.createElement('img');im.src=card.image;im.alt=card.imageAlt||card.front;im.className='rich-image';im.onclick=e=>{e.stopPropagation();enlargePicture(im.src,im.alt)};picture.append(im);}
-      const extra=document.getElementById('richExtras');extra.replaceChildren();
-      for(const [field,label] of [['confusionPairs',"Don't confuse with"],['similarIdioms','Similar idioms'],['synonyms','Synonyms'],['antonyms','Antonyms']]){
-        if(!Array.isArray(card[field])||!card[field].length)continue;
-
-        const section=document.createElement('div');section.className='rich-detail';const title=document.createElement('strong');title.textContent=label;section.append(title);
-        for(const v of card[field]){const p=document.createElement('p');p.textContent=comparisonLine(v);section.append(p);if(v.illustration?.data){const im=document.createElement('img');im.src=v.illustration.data;im.alt=v.illustration.alt||v.word;im.className='rich-image';im.style.maxHeight='140px';im.onclick=e=>{e.stopPropagation();enlargePicture(im.src,im.alt)};section.append(im);}}
-        extra.append(section);
-      }
-      if(card.revisionNotes){
-        const section=document.createElement('div');section.className='rich-detail';
-        section.innerHTML='<strong>Revision notes</strong>'+formatNotePoints(card.revisionNotes);
-        extra.append(section);
-      }
-      for (const image of card.extraImages || []) {
-        const img = document.createElement('img'); img.src=image.data; img.alt=image.alt || card.front;
-        img.className='rich-image';img.onclick=e=>{e.stopPropagation();enlargePicture(img.src,img.alt)};
-        extra.append(img);
-      }
-      for(const [label,value] of [['Exam information',card.examInfo],['PYQ',card.pyq?.join('\n')]]){
-        if(value){const section=document.createElement('div');section.className='rich-detail';section.style.whiteSpace='pre-wrap';section.textContent=label+' · '+value;extra.append(section);}
-      }
-      const attribution=document.createElement('details'),summary=document.createElement('summary');
-      summary.textContent='Sources and attribution';attribution.append(summary);
-      attribution.onclick=e=>e.stopPropagation();
-      const refs=Array.isArray(card.references)?card.references.filter(v=>typeof v==='string'):[];
-      const isImageCredit=v=>/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/i.test(v);
-      const credits=[...new Set([...(Array.isArray(card.imageCredits)?card.imageCredits.filter(v=>typeof v==='string'):[]),...refs.filter(isImageCredit)])];
-      for(const [label,value] of [['Source',card.source],['References',refs.filter(v=>!isImageCredit(v)).join('\n')],['Image credit',credits.join('\n')]])if(value){const div=document.createElement('div');div.className='rich-detail';div.textContent=label+': '+value;attribution.append(div);}
-      if(attribution.children.length>1)extra.append(attribution);
-
-
-      const backTrickEl = document.getElementById('cardBackTrickPill');
-      if (card.hint) {
-        backTrickEl.innerHTML = '💡 Trick: ' + formatNotePoints(card.hint);
-        backTrickEl.classList.remove('hidden');
-      } else {
-        backTrickEl.classList.add('hidden');
-      }
+      if(isFlipped)renderFlashcardAnswer(card,schema,sType);
+      else clearFlashcardAnswer();
 
       const pct = Math.round(((currentCardIndex + 1) / cards.length) * 100);
       document.getElementById('cardTopProgressFill').style.width = `${pct}%`;
@@ -2404,15 +2421,18 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
       updateSidebarStatsOnly();
     }
 
-    let flipTimer=null, suppressFlipUntil=0;
-    function cancelFlip(){clearTimeout(flipTimer);flipTimer=null;document.getElementById('flashcardStage').classList.remove('flip-fold');}
+    let suppressFlipUntil=0;
     function flipCard(){
-      if(Date.now()<suppressFlipUntil||flipTimer!==null)return;
-      const stage=document.getElementById('flashcardStage');isPeekActive=false;stage.classList.add('flip-fold');
-      flipTimer=setTimeout(()=>{flipTimer=null;isFlipped=!isFlipped;if(isFlipped){yptSession.cardsReviewed++;updateYptUI();}renderActiveFlashcard();document.getElementById('richScroll').scrollTop=0;stage.classList.remove('flip-fold');},110);
+      if(Date.now()<suppressFlipUntil)return;
+      const cards=getFilteredCards();if(!cards.length)return;
+      isPeekActive=false;
+      isFlipped=!isFlipped;
+      if(isFlipped){yptSession.cardsReviewed++;updateYptUI();}
+      renderActiveFlashcard(cards,true);
+      document.getElementById('richScroll').scrollTop=0;
     }
     function enlargePicture(src,alt){const d=document.createElement('dialog');d.style.cssText='max-width:95vw;max-height:95vh;background:#111827;color:white;padding:12px;border-radius:16px';const img=document.createElement('img');img.src=src;img.alt=alt;img.style.cssText='max-width:90vw;max-height:80vh;object-fit:contain';const b=document.createElement('button');b.textContent='Close image';b.style.padding='12px';b.onclick=()=>d.close();d.append(img,b);d.onclose=()=>d.remove();document.body.append(d);d.showModal();}
-    function jumpCardNumber(){const cards=getFilteredCards();const v=prompt('Go to card 1–'+cards.length,currentCardIndex+1);if(v===null)return;const n=Number(v);if(Number.isInteger(n)&&n>=1&&n<=cards.length){cancelFlip();currentCardIndex=n-1;isFlipped=false;renderActiveFlashcard();}}
+    function jumpCardNumber(){const cards=getFilteredCards();const v=prompt('Go to card 1–'+cards.length,currentCardIndex+1);if(v===null)return;const n=Number(v);if(Number.isInteger(n)&&n>=1&&n<=cards.length){currentCardIndex=n-1;isFlipped=false;renderActiveFlashcard();}}
     document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,button,[contenteditable]')||document.querySelector('dialog[open]')||activeMode!=='flashcards'||document.getElementById('storageGate')||Array.from(document.querySelectorAll('[id$="Modal"]')).some(x=>!x.classList.contains('hidden')))return;if([' ','ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();if(e.key===' ')flipCard();else if(e.key==='ArrowRight')nextCard();else prevCard();}});
 
     function togglePeekImage() { isPeekActive = !isPeekActive; renderActiveFlashcard(); }
@@ -2522,30 +2542,30 @@ Return ONLY a valid JSON object (no markdown fences) with these exact keys:
     // ==================== FAST SPACED REPETITION RATING (NO FULL DOM REBUILD!) ====================
     let ratingUndo=null;
     function rateCurrentCard(st){
-      if(!isFlipped||flipTimer!==null){flipCard();return;}
+      if(!isFlipped){flipCard();return;}
       const cards=getFilteredCards();if(!cards.length)return;
       const c=cards[currentCardIndex], before={box:c.box,nextReview:c.nextReview,status:c.status,mistakeCount:c.mistakeCount};
       const nextId=cards[(currentCardIndex+1)%cards.length]?.id;
       ratingUndo={id:c.id,before,historyLength:(c.reviewHistory||[]).length};
       Object.assign(c,planReview(c,st,Date.now()));
       (c.reviewHistory||=[]).push({at:Date.now(),rating:st});
-      saveToStorage();updateSidebarStatsOnly();cancelFlip();isFlipped=false;isHintVisible=false;isPeekActive=false;
-      const remaining=getFilteredCards();currentCardIndex=Math.max(0,remaining.findIndex(x=>x.id===nextId));renderActiveFlashcard();
+      saveToStorage();updateSidebarStatsOnly();isFlipped=false;isHintVisible=false;isPeekActive=false;
+      const remaining=getFilteredCards();currentCardIndex=Math.max(0,remaining.findIndex(x=>x.id===nextId));renderActiveFlashcard(remaining);
     }
     function undoLastRating(){if(!ratingUndo)return;const c=appData.cards.find(x=>x.id===ratingUndo.id);if(!c)return;Object.assign(c,ratingUndo.before);if(c.reviewHistory)c.reviewHistory.length=ratingUndo.historyLength;ratingUndo=null;saveToStorage();renderAll();}
     function nextCard() {
-      cancelFlip();const c = getFilteredCards(); if (!c.length) return;
+      const c = getFilteredCards(); if (!c.length) return;
       isFlipped = false; isHintVisible = false; isPeekActive = false;
       if (speedCramInterval) resetSpeedCramTick();
       currentCardIndex = (currentCardIndex + 1) % c.length;
-      renderActiveFlashcard();
+      renderActiveFlashcard(c);
     }
     function prevCard() {
-      cancelFlip();const c = getFilteredCards(); if (!c.length) return;
+      const c = getFilteredCards(); if (!c.length) return;
       isFlipped = false; isHintVisible = false; isPeekActive = false;
       if (speedCramInterval) resetSpeedCramTick();
       currentCardIndex = (currentCardIndex - 1 + c.length) % c.length;
-      renderActiveFlashcard();
+      renderActiveFlashcard(c);
     }
 
     function toggleReverseCards() { reverseCardDir = !reverseCardDir; document.getElementById('btnReverseToggle').textContent = reverseCardDir ? '🔄 Def→Word' : '🔄 Word→Def'; isFlipped = false; renderActiveFlashcard(); }
